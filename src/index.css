@@ -1,0 +1,188 @@
+@import "tailwindcss";
+
+:root,
+[data-theme="light"] {
+  --bg-surface: #F6F8FA;
+  --bg-elevated: #FFFFFF;
+  --bg-subtle: #EDF2F7;
+  --bg-key: #FFFFFF;
+  --bg-key-alt: #E2E8F0;
+  --bg-key-active: #DBEAFE;
+
+  --ink: #0F172A;
+  --ink-secondary: #475569;
+  --ink-muted: #64748B;
+
+  --border: #CBD5E1;
+  --border-subtle: #E2E8F0;
+
+  --accent: #1D4ED8;
+  --accent-hover: #1E40AF;
+  --accent-soft: #EFF6FF;
+  --on-accent: #FFFFFF;
+
+  --success: #047857;
+  --success-bg: #ECFDF5;
+  --success-border: #A7F3D0;
+
+  --warning: #B45309;
+  --warning-bg: #FFFBEB;
+  --warning-border: #FDE68A;
+
+  --danger: #BE123C;
+  --danger-bg: #FFF1F2;
+  --danger-border: #FECDD3;
+}
+
+[data-theme="dark"] {
+  --bg-surface: #0B111A;
+  --bg-elevated: #131C29;
+  --bg-subtle: #1A2536;
+  --bg-key: #1C283A;
+  --bg-key-alt: #243247;
+  --bg-key-active: #1E3A5F;
+
+  --ink: #F1F5F9;
+  --ink-secondary: #CBD5E1;
+  --ink-muted: #94A3B8;
+
+  --border: #2E3F57;
+  --border-subtle: #1E2B3E;
+
+  --accent: #60A5FA;
+  --accent-hover: #93C5FD;
+  --accent-soft: #172554;
+  --on-accent: #081224;
+
+  --success: #34D399;
+  --success-bg: #062C22;
+  --success-border: #065F46;
+
+  --warning: #FBBF24;
+  --warning-bg: #332207;
+  --warning-border: #78350F;
+
+  --danger: #FB7185;
+  --danger-bg: #360E1B;
+  --danger-border: #881337;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: var(--bg-surface);
+    color: var(--ink);
+    font-family: "Hiragino Sans", "Yu Gothic UI", "Noto Sans JP", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overscroll-behavior: contain;
+  }
+
+  ::selection {
+    background-color: var(--accent-soft);
+    color: var(--ink);
+  }
+
+  button,
+  [role="button"] {
+    touch-action: manipulation;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button:focus-visible,
+  [role="button"]:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.safe-top {
+  padding-top: max(8px, env(safe-area-inset-top));
+}
+
+.safe-bottom {
+  padding-bottom: max(10px, env(safe-area-inset-bottom));
+}
+
+/* Offline Math Typesetting */
+.math-inline {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.04em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+
+.math-var {
+  font-family: "Cambria Math", "STIX Two Math", "Times New Roman", Georgia, serif;
+  font-style: italic;
+  padding-right: 0.06em;
+}
+
+.math-frac {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  vertical-align: middle;
+  margin: 0 0.16em;
+  line-height: 1.1;
+  font-size: 0.94em;
+}
+
+.math-frac-num {
+  padding: 0 0.24em 0.12em;
+  border-bottom: 1.6px solid currentColor;
+  text-align: center;
+  min-width: 1.2em;
+}
+
+.math-frac-den {
+  padding: 0.18em 0.24em 0;
+  text-align: center;
+  min-width: 1.2em;
+}
+
+.math-sqrt {
+  display: inline-flex;
+  align-items: stretch;
+  vertical-align: baseline;
+  margin: 0 0.06em;
+}
+
+.math-sqrt-sign {
+  display: inline-flex;
+  align-items: center;
+  margin-right: -0.04em;
+}
+
+.math-sqrt-body {
+  border-top: 1.6px solid currentColor;
+  padding: 0.04em 0.18em 0 0.14em;
+  display: inline-flex;
+  align-items: baseline;
+}
+
+.math-sup {
+  font-size: 0.68em;
+  vertical-align: super;
+  line-height: 0;
+  margin-left: 0.03em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
