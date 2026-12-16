@@ -1,3 +1,36 @@
 ﻿# Math Sprint
 
-Mobile-first calculation drill PWA for progressive mathematics training.
+通勤中のスマートフォン縦画面（375px〜430px）で片手操作し、学習進捗に合わせて数学の計算反復を回すオフライン対応 PWA アプリです。
+
+## 主な機能
+
+- Phase 0（中学必須土台補強）の 6 単元モジュールを収録し、1 ファイル追加で Phase 1（数I・数A・数II・数B・数IIIC）を拡張できる構成です。
+  - `sqrt-rationalize`：平方根の簡単化・有理化・加減混合・整数部分と移項2乗
+  - `expand-factor`：乗法公式の展開と因数分解・共通因数くくり出し・対称式の値
+  - `quadratic-eq`：因数分解型・平方根型・解からの係数復元・判別式 D
+  - `functions-quick`：2点を通る直線・2次関数の変域・変化の割合・放物線と直線の交点
+  - `linear-speed`：連立1手消去・池の出会い/追いつき・速さ変換と時間 t 方程式
+  - `geometry-ratio`：三平方の定理・相似比と面積比・底辺比と面積比・円周角と直径90°
+- 外部 CDN に依存しないオフライン数式表示（分数・ルート・上付き指数・不等号）を備えます。
+- OS 標準キーボードを使わない下部固定カスタム数学テンキーと式入力パッドを搭載し、390×844 縦画面でスクロールなしに収まります。
+- 計算画面から 1 タップで開閉できる指書き途中計算メモ（Canvas）を備えます。
+- `localStorage` にバージョン付き JSON で進捗・正答率・自己ベスト・復習キューを保存し、Slack へ貼り付けられる進捗サマリーをコピーできます。
+- ライト／ダークモード切替とオフラインキャッシュ用 Service Worker に対応します。
+
+## 開発コマンド
+
+```bash
+npm install
+npm run dev
+npx tsc --noEmit
+npm test
+npm run build
+```
+
+## 構成
+
+- `src/engine/modules/`：単元別問題ジェネレーター（プラグイン方式）
+- `src/engine/grader.ts`：正規化・順不同 2 解・未約分/未有理化/未簡単化検出・式同値判定
+- `src/components/`：オフライン数式表示・カスタムテンキー・指書きメモ・各画面
+- `src/storage/progressStore.ts`：進捗永続化・習熟ランク判定・サマリー生成
+- `DESIGN.md`：配色・タイポグラフィ・レイアウト規約
