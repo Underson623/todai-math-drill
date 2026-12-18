@@ -1,4 +1,4 @@
-const CACHE_NAME = 'math-sprint-v1';
+const CACHE_NAME = 'math-sprint-v2';
 
 const APP_SHELL_URLS = [
   './',

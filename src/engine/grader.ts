@@ -21,8 +21,11 @@ export function normalizeRawInput(input: string): string {
     .replace(/[／÷]/g, '/')
     .replace(/[，、]/g, ',')
     .replace(/[：]/g, ':')
+    .replace(/[＝]/g, '=')
     .replace(/[（]/g, '(')
     .replace(/[）]/g, ')')
+    .replace(/[＜]/g, '<')
+    .replace(/[＞]/g, '>')
     .replace(/²/g, '^2')
     .replace(/\s+/g, '');
 }
@@ -57,13 +60,13 @@ export function parseRadicalTerm(raw: string): ParsedRadical | null {
     const cleaned = part.replace(/^\((.*)\)$/, '$1');
     if (!cleaned) return null;
     const pattern = allowSign
-      ? /^([+-])?(?:(\d+))?(?:√(\d+))?$/
-      : /^()?(?:(\d+))?(?:√(\d+))?$/;
+      ? /^([+-])?(?:(\d+))?(?:√(?:\((\d+)\)|(\d+)))?$/
+      : /^()?(?:(\d+))?(?:√(?:\((\d+)\)|(\d+)))?$/;
     const m = cleaned.match(pattern);
     if (!m) return null;
     const signStr = m[1] ?? '';
     const coeffStr = m[2];
-    const radStr = m[3];
+    const radStr = m[3] ?? m[4];
     if (coeffStr === undefined && radStr === undefined) return null;
 
     const sign = signStr === '-' ? -1 : 1;
@@ -126,11 +129,36 @@ export function parseRadicalTerm(raw: string): ParsedRadical | null {
   return { value: val, isSimplified };
 }
 
+function stripVarPrefix(token: string): string {
+  return token.replace(/^[a-z]=/i, '');
+}
+
 function parseRootList(raw: string): ParsedRadical[] | null {
-  const s = normalizeRawInput(raw);
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+
+  // Support whitespace-separated two-root input (e.g. "-2 3", "3　-2") when no comma or ± is present
+  if (!/[,，、±∓]/.test(trimmed)) {
+    const spaceTokens = trimmed
+      .split(/[\s\u3000]+/)
+      .map((t) => stripVarPrefix(normalizeRawInput(t)))
+      .filter((t) => t.length > 0);
+    if (spaceTokens.length === 2) {
+      const first = parseRadicalTerm(spaceTokens[0] ?? '');
+      const second = parseRadicalTerm(spaceTokens[1] ?? '');
+      if (first && second) return [first, second];
+    }
+  }
+
+  let s = stripVarPrefix(normalizeRawInput(trimmed));
   if (!s) return null;
 
-  // Handle "±..." form as a pair of (+term, -term)
+  // Handle "±...", "∓...", "+-...", "-+..." forms as a pair of (+term, -term)
+  if (s.startsWith('+-') || s.startsWith('-+')) {
+    s = `±${s.slice(2)}`;
+  } else if (s.startsWith('∓')) {
+    s = `±${s.slice(1)}`;
+  }
   if (s.startsWith('±') && !s.includes(',')) {
     const body = s.slice(1);
     if (!body || body.startsWith('+') || body.startsWith('-')) return null;
@@ -148,7 +176,10 @@ function parseRootList(raw: string): ParsedRadical[] | null {
     return [pos, neg];
   }
 
-  const tokens = s.split(',').filter((t) => t.length > 0);
+  const tokens = s
+    .split(',')
+    .map((t) => stripVarPrefix(t))
+    .filter((t) => t.length > 0);
   if (tokens.length !== 2) return null;
   const first = parseRadicalTerm(tokens[0] ?? '');
   const second = parseRadicalTerm(tokens[1] ?? '');
@@ -452,16 +483,30 @@ export function gradeAnswer(
     }
 
     case 'two-roots': {
+      const [e0, e1] = expected.values;
       const combined =
         rawInputs.length >= 2 && (rawInputs[1] ?? '').trim().length > 0
           ? `${rawInputs[0] ?? ''},${rawInputs[1] ?? ''}`
           : (rawInputs[0] ?? '');
+
+      // Accept a single root input when the expected answer is a double root
+      if (radicalEquals(e0, e1)) {
+        const singleRaw = stripVarPrefix(normalizeRawInput(combined));
+        if (singleRaw && !singleRaw.includes(',') && !/[±∓]/.test(singleRaw)) {
+          const single = parseRadicalTerm(singleRaw);
+          if (single && radicalEquals(single.value, e0)) {
+            return single.isSimplified
+              ? { status: 'correct', message: '正解' }
+              : { status: 'needs_simplification', message: NEEDS_SIMPLIFICATION_MSG };
+          }
+        }
+      }
+
       const parsed = parseRootList(combined);
       if (!parsed || parsed.length !== 2) {
         return { status: 'incorrect', message: '2つの解をコンマまたは ± で入力してください' };
       }
       const [u0, u1] = parsed as [ParsedRadical, ParsedRadical];
-      const [e0, e1] = expected.values;
       const directMatch = radicalEquals(u0.value, e0) && radicalEquals(u1.value, e1);
       const swapMatch = radicalEquals(u0.value, e1) && radicalEquals(u1.value, e0);
       if (!directMatch && !swapMatch) {
@@ -477,10 +522,27 @@ export function gradeAnswer(
     case 'range': {
       let s0 = rawInputs[0] ?? '';
       let s1 = rawInputs[1] ?? '';
-      if (!s1.trim() && s0.includes(',')) {
-        const parts = normalizeRawInput(s0).split(',');
-        s0 = parts[0] ?? '';
-        s1 = parts[1] ?? '';
+      if (!s1.trim()) {
+        const norm = normalizeRawInput(s0);
+        if (expected.kind === 'range') {
+          const ineqMatch = norm.match(/^(.+?)(?:<=|≦|≤)[a-z](?:<=|≦|≤)(.+)$/i);
+          if (ineqMatch) {
+            s0 = ineqMatch[1] ?? '';
+            s1 = ineqMatch[2] ?? '';
+          } else if (norm.includes(',')) {
+            const parts = norm.split(',');
+            if (parts.length === 2) {
+              s0 = parts[0] ?? '';
+              s1 = parts[1] ?? '';
+            }
+          }
+        } else if (norm.includes(',')) {
+          const parts = norm.split(',');
+          if (parts.length === 2) {
+            s0 = parts[0] ?? '';
+            s1 = parts[1] ?? '';
+          }
+        }
       }
       const p0 = parseRadicalTerm(s0);
       const p1 = parseRadicalTerm(s1);

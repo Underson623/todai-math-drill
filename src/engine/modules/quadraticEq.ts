@@ -2,6 +2,8 @@ import type { DrillModule, Problem, Rng } from '../types';
 import {
   formatQuadraticLatex,
   formatRadicalLatex,
+  fracVal,
+  gcd,
   intVal,
   makeRadical,
   pick,
@@ -9,18 +11,98 @@ import {
   randInt,
 } from '../mathUtils';
 
+const SIGN_TRAP_ROOT_PAIRS: readonly [number, number][] = [
+  [-6, 1],
+  [-3, -2],
+  [-1, 6],
+  [2, 3],
+  [-6, 2],
+  [-4, -3],
+  [-2, 6],
+  [3, 4],
+  [-5, 2],
+  [-2, 5],
+  [-5, 3],
+  [-3, 5],
+  [-4, 1],
+  [-1, 4],
+  [-8, 2],
+  [-2, 8],
+  [-6, 3],
+  [-3, 6],
+];
+
+function formatFactorPlain(root: number): string {
+  if (root === 0) return 'x';
+  return root > 0 ? `(x - ${root})` : `(x + ${Math.abs(root)})`;
+}
+
 function generateFactorRoots(rng: Rng): Problem {
-  const r1 = randInt(-8, 8, rng);
-  let r2 = randInt(-8, 8, rng);
-  while (r2 === r1) {
-    r2 = randInt(-8, 8, rng);
+  const roll = rng();
+
+  if (roll < 0.2) {
+    const nonZero = pickNonZero(-9, 9, rng);
+    const [lo, hi] = nonZero < 0 ? [nonZero, 0] : [0, nonZero];
+    const b = -nonZero;
+    const eq = formatQuadraticLatex(1, b, 0);
+    return {
+      signature: `quadratic-eq:factor:zero:${lo}:${hi}`,
+      moduleId: 'quadratic-eq',
+      patternId: 'factor-roots',
+      patternLabel: '因数分解型の2解',
+      difficulty: 1,
+      prompt: `2次方程式を解け。\n$${eq} = 0$`,
+      expected: { kind: 'two-roots', values: [intVal(lo), intVal(hi)] },
+      answerDisplay: `$x = ${lo},\\ ${hi}$`,
+      slotLabels: ['解1', '解2'],
+      slotSeparator: ',',
+      inputHint: '順不同（括弧内の符号を反転）',
+      keypadMode: 'roots',
+      technique: `x${formatFactorPlain(nonZero)} = 0 より x = 0 と符号を反転した ${nonZero}（検算: 和 ${nonZero}、積 0）`,
+    };
   }
+
+  let r1: number;
+  let r2: number;
+  if (rng() < 0.4) {
+    [r1, r2] = pick(SIGN_TRAP_ROOT_PAIRS, rng);
+  } else {
+    r1 = pickNonZero(-8, 8, rng);
+    r2 = pickNonZero(-8, 8, rng);
+    while (r2 === r1) {
+      r2 = pickNonZero(-8, 8, rng);
+    }
+  }
+
+  const moveConst = roll >= 0.8 && r1 + r2 !== 0;
   const [lo, hi] = r1 < r2 ? [r1, r2] : [r2, r1];
   // (x - lo)(x - hi) = x^2 - (lo+hi)x + lo*hi = 0
-  const b = -(lo + hi);
+  const sum = lo + hi;
+  const b = -sum;
   const c = lo * hi;
-  const eq = formatQuadraticLatex(1, b, c);
+  const factored = `${formatFactorPlain(lo)}${formatFactorPlain(hi)}`;
 
+  if (moveConst) {
+    const lhs = formatQuadraticLatex(1, b, 0);
+    const rhs = -c;
+    return {
+      signature: `quadratic-eq:factor:move:${lo}:${hi}`,
+      moduleId: 'quadratic-eq',
+      patternId: 'factor-roots',
+      patternLabel: '因数分解型の2解',
+      difficulty: 2,
+      prompt: `2次方程式を解け。\n$${lhs} = ${rhs}$`,
+      expected: { kind: 'two-roots', values: [intVal(lo), intVal(hi)] },
+      answerDisplay: `$x = ${lo},\\ ${hi}$`,
+      slotLabels: ['解1', '解2'],
+      slotSeparator: ',',
+      inputHint: '順不同（括弧内の符号を反転）',
+      keypadMode: 'roots',
+      technique: `移項し ${factored} = 0。符号を反転し x = ${lo}, ${hi}（検算: 和 ${sum}、積 ${c}）`,
+    };
+  }
+
+  const eq = formatQuadraticLatex(1, b, c);
   return {
     signature: `quadratic-eq:factor:${lo}:${hi}`,
     moduleId: 'quadratic-eq',
@@ -32,17 +114,17 @@ function generateFactorRoots(rng: Rng): Problem {
     answerDisplay: `$x = ${lo},\\ ${hi}$`,
     slotLabels: ['解1', '解2'],
     slotSeparator: ',',
-    inputHint: '順不同で正解',
+    inputHint: '順不同（括弧内の符号を反転）',
     keypadMode: 'roots',
-    technique: `足して ${b}、掛けて ${c} の因数から符号を反転して x = ${lo}, ${hi}`,
+    technique: `${factored} = 0 から符号を反転し x = ${lo}, ${hi}（検算: 和 ${sum}、積 ${c}）`,
   };
 }
 
 function generateSqrtRoots(rng: Rng): Problem {
-  const variant = pick(['perfect', 'radical', 'scaled'], rng);
+  const variant = pick(['perfect', 'radical', 'scaled', 'shift-scale', 'fraction'] as const, rng);
 
   if (variant === 'perfect') {
-    const k = randInt(2, 9, rng);
+    const k = randInt(2, 10, rng);
     const val = intVal(k);
     const negVal = intVal(-k);
     return {
@@ -54,9 +136,82 @@ function generateSqrtRoots(rng: Rng): Problem {
       prompt: `2次方程式を解け。\n$x^2 - ${k * k} = 0$`,
       expected: { kind: 'two-roots', values: [val, negVal] },
       answerDisplay: `$x = \\pm ${k}$`,
-      inputHint: '± またはコンマ区切りで入力',
+      inputHint: '± を忘れずに（± またはコンマ区切り）',
       keypadMode: 'roots',
-      technique: `x^2 = ${k * k} より x = ±${k}（マイナス解の忘れに注意）`,
+      technique: `移項し x^2 = ${k * k}。2乗を外すときは ± を付け x = ±${k}`,
+    };
+  }
+
+  if (variant === 'fraction') {
+    const pairs: [number, number][] = [];
+    for (let den = 2; den <= 5; den += 1) {
+      for (let num = 1; num <= 7; num += 1) {
+        if (gcd(num, den) === 1) pairs.push([num, den]);
+      }
+    }
+    const [num, den] = pick(pairs, rng);
+    const pos = fracVal(num, den);
+    const neg = fracVal(-num, den);
+    const shifted = rng() < 0.5;
+    const eq = shifted
+      ? `${den * den}x^2 - ${num * num} = 0`
+      : `${den * den}x^2 = ${num * num}`;
+    return {
+      signature: `quadratic-eq:sqrt-frac:${den}:${num}:${shifted ? 's' : 'd'}`,
+      moduleId: 'quadratic-eq',
+      patternId: 'sqrt-roots',
+      patternLabel: '平方根型',
+      difficulty: 2,
+      prompt: `2次方程式を解け。\n$${eq}$`,
+      expected: { kind: 'two-roots', values: [pos, neg] },
+      answerDisplay: `$x = \\pm ${formatRadicalLatex(pos)}$`,
+      inputHint: '± を忘れずに（± またはコンマ区切り）',
+      keypadMode: 'roots',
+      technique: `${shifted ? '移項して' : '両辺を'} ${den * den} で割り x^2 = ${num * num}/${den * den}。2乗を外し ±${num}/${den}`,
+    };
+  }
+
+  if (variant === 'shift-scale') {
+    const mult = pick([2, 3, 4, 5], rng);
+    const isPerfect = rng() < 0.45;
+    if (isPerfect) {
+      const k = randInt(2, 7, rng);
+      const rhs = k * k;
+      return {
+        signature: `quadratic-eq:sqrt-ss-p:${mult}:${k}`,
+        moduleId: 'quadratic-eq',
+        patternId: 'sqrt-roots',
+        patternLabel: '平方根型',
+        difficulty: 2,
+        prompt: `2次方程式を解け。\n$${mult}x^2 - ${mult * rhs} = 0$`,
+        expected: { kind: 'two-roots', values: [intVal(k), intVal(-k)] },
+        answerDisplay: `$x = \\pm ${k}$`,
+        inputHint: '± を忘れずに（± またはコンマ区切り）',
+        keypadMode: 'roots',
+        technique: `移項し ${mult} で割ると x^2 = ${rhs}。2乗を外し ± を付けて ±${k}`,
+      };
+    }
+    const rad = pick([2, 3, 5, 6], rng);
+    const out = randInt(1, 3, rng);
+    const rhs = out * out * rad;
+    const pos = makeRadical(out, rad, 1);
+    const neg = makeRadical(-out, rad, 1);
+    const radPlain = out === 1 ? `√${rad}` : `${out}√${rad}`;
+    return {
+      signature: `quadratic-eq:sqrt-ss-r:${mult}:${rhs}`,
+      moduleId: 'quadratic-eq',
+      patternId: 'sqrt-roots',
+      patternLabel: '平方根型',
+      difficulty: 2,
+      prompt: `2次方程式を解け。\n$${mult}x^2 - ${mult * rhs} = 0$`,
+      expected: { kind: 'two-roots', values: [pos, neg] },
+      answerDisplay: `$x = \\pm ${formatRadicalLatex(pos)}$`,
+      inputHint: '± を忘れずに（± またはコンマ区切り）',
+      keypadMode: 'roots',
+      technique:
+        out > 1
+          ? `移項し ${mult} で割ると x^2 = ${rhs}。±√${rhs} の根号を簡単化して ±${radPlain}`
+          : `移項し ${mult} で割ると x^2 = ${rhs}。2乗を外し ± を付けて ±${radPlain}`,
     };
   }
 
@@ -65,6 +220,7 @@ function generateSqrtRoots(rng: Rng): Problem {
   const rhs = out * out * rad;
   const pos = makeRadical(out, rad, 1);
   const neg = makeRadical(-out, rad, 1);
+  const radPlain = out === 1 ? `√${rad}` : `${out}√${rad}`;
 
   if (variant === 'scaled') {
     const mult = pick([2, 3, 4], rng);
@@ -77,9 +233,12 @@ function generateSqrtRoots(rng: Rng): Problem {
       prompt: `2次方程式を解け。\n$${mult}x^2 = ${mult * rhs}$`,
       expected: { kind: 'two-roots', values: [pos, neg] },
       answerDisplay: `$x = \\pm ${formatRadicalLatex(pos)}$`,
-      inputHint: '± またはコンマ区切りで入力',
+      inputHint: '± を忘れずに（± またはコンマ区切り）',
       keypadMode: 'roots',
-      technique: `両辺を ${mult} で割り x^2 = ${rhs}、根号を簡単化して x = ±${out === 1 ? '' : out}√${rad}`,
+      technique:
+        out > 1
+          ? `両辺を ${mult} で割り x^2 = ${rhs}。±√${rhs} を簡単化して ±${radPlain}`
+          : `両辺を ${mult} で割り x^2 = ${rhs}。2乗を外し ± を付けて ±${radPlain}`,
     };
   }
 
@@ -92,9 +251,12 @@ function generateSqrtRoots(rng: Rng): Problem {
     prompt: `2次方程式を解け。\n$x^2 = ${rhs}$`,
     expected: { kind: 'two-roots', values: [pos, neg] },
     answerDisplay: `$x = \\pm ${formatRadicalLatex(pos)}$`,
-    inputHint: '± またはコンマ区切りで入力',
+    inputHint: '± を忘れずに（± またはコンマ区切り）',
     keypadMode: 'roots',
-    technique: `x = ±√${rhs} を簡単化して ±${out === 1 ? '' : out}√${rad}`,
+    technique:
+      out > 1
+        ? `2乗を外し x = ±√${rhs}。${rhs} = ${out}^2×${rad} より簡単化して ±${radPlain}`
+        : `2乗を外すときは ± を付け x = ±${radPlain}（根号はそのまま）`,
   };
 }
 

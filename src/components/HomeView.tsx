@@ -210,7 +210,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
         <section aria-labelledby="modules-heading" className="space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <h2 id="modules-heading" className="text-[15px] font-bold">
-              Phase 0 単元（中学必須土台）
+              Phase 0 単元（全{DRILL_MODULES.length}単元）
             </h2>
             <div className="flex items-center gap-1.5">
               <button

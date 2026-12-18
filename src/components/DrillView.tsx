@@ -52,6 +52,12 @@ const TIMED_LIMIT_MS: Partial<Record<DrillMode, number>> = {
   endless5m: 5 * 60 * 1000,
 };
 
+function hasCompleteTwoRootInFirstSlot(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed) return false;
+  return /^(?:±|\+-|-\+|∓).+/.test(trimmed) || /[,，、].+/.test(trimmed);
+}
+
 function getModeLabel(mode: DrillMode): string {
   switch (mode) {
     case 'sprint10':
@@ -143,6 +149,11 @@ export const DrillView: React.FC<DrillViewProps> = ({
   const [elapsedMs, setElapsedMs] = useState(0);
 
   const hasTwoSlots = Boolean(problem.slotLabels);
+  const isSingleSlotTwoRoots =
+    hasTwoSlots &&
+    problem.expected.kind === 'two-roots' &&
+    slots[1].trim().length === 0 &&
+    hasCompleteTwoRootInFirstSlot(slots[0]);
   const timeLimitMs = TIMED_LIMIT_MS[mode];
 
   const finishSession = useCallback(
@@ -257,7 +268,13 @@ export const DrillView: React.FC<DrillViewProps> = ({
     }
 
     // If 2 slots and second slot is empty while user is in slot 0, advance focus to slot 1 smoothly
-    if (hasTwoSlots && activeSlot === 0 && slots[0].trim().length > 0 && slots[1].trim().length === 0) {
+    if (
+      hasTwoSlots &&
+      !isSingleSlotTwoRoots &&
+      activeSlot === 0 &&
+      slots[0].trim().length > 0 &&
+      slots[1].trim().length === 0
+    ) {
       setActiveSlot(1);
       return;
     }
@@ -272,9 +289,10 @@ export const DrillView: React.FC<DrillViewProps> = ({
 
     const qElapsed = Date.now() - questionStartRef.current;
     const isCorrect = result.status === 'correct';
-    const userDisplay = hasTwoSlots
-      ? `${slots[0]} ${problem.slotSeparator ?? ','} ${slots[1]}`
-      : slots[0];
+    const userDisplay =
+      hasTwoSlots && !isSingleSlotTwoRoots
+        ? `${slots[0]} ${problem.slotSeparator ?? ','} ${slots[1]}`
+        : slots[0];
 
     recordsRef.current = [
       ...recordsRef.current,
@@ -290,6 +308,7 @@ export const DrillView: React.FC<DrillViewProps> = ({
   }, [
     grade,
     hasTwoSlots,
+    isSingleSlotTwoRoots,
     activeSlot,
     slots,
     problem,
@@ -315,7 +334,7 @@ export const DrillView: React.FC<DrillViewProps> = ({
       } else if (e.key === 'Tab' && hasTwoSlots) {
         e.preventDefault();
         handleSwitchSlot();
-      } else if (/^[0-9+\-/,()xy]$/.test(e.key)) {
+      } else if (/^[0-9+\-/,()xy±]$/.test(e.key)) {
         e.preventDefault();
         handleToken(e.key);
       } else if (e.key === '^') {
@@ -344,7 +363,8 @@ export const DrillView: React.FC<DrillViewProps> = ({
     grade?.status === 'correct' ||
     grade?.status === 'incorrect' ||
     (hasTwoSlots
-      ? slots[0].trim().length > 0 && (activeSlot === 0 || slots[1].trim().length > 0)
+      ? slots[0].trim().length > 0 &&
+        (activeSlot === 0 || slots[1].trim().length > 0 || isSingleSlotTwoRoots)
       : slots[0].trim().length > 0);
 
   const submitLabel =
@@ -352,7 +372,7 @@ export const DrillView: React.FC<DrillViewProps> = ({
       ? mode === 'sprint10' && recordsRef.current.length >= 10
         ? '結果を見る'
         : '次の問題へ'
-      : hasTwoSlots && activeSlot === 0 && slots[1].trim().length === 0
+      : hasTwoSlots && !isSingleSlotTwoRoots && activeSlot === 0 && slots[1].trim().length === 0
         ? '次の欄へ'
         : '決定';
 
@@ -575,7 +595,7 @@ export const DrillView: React.FC<DrillViewProps> = ({
                   復習キュー登録
                 </span>
               </div>
-              <p className="text-[12px] text-[var(--ink-secondary)] leading-snug line-clamp-2">
+              <p className="text-[12px] text-[var(--ink-secondary)] leading-snug line-clamp-3">
                 {problem.technique}
               </p>
             </div>

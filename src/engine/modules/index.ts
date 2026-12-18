@@ -5,6 +5,8 @@ import { quadraticEqModule } from './quadraticEq';
 import { functionsQuickModule } from './functionsQuick';
 import { linearSpeedModule } from './linearSpeed';
 import { geometryRatioModule } from './geometryRatio';
+import { solidGeometryModule } from './solidGeometry';
+import { probabilityBasicModule } from './probabilityBasic';
 
 export const DRILL_MODULES: readonly DrillModule[] = [
   sqrtRationalizeModule,
@@ -13,6 +15,8 @@ export const DRILL_MODULES: readonly DrillModule[] = [
   functionsQuickModule,
   linearSpeedModule,
   geometryRatioModule,
+  solidGeometryModule,
+  probabilityBasicModule,
 ];
 
 export const PHASE0_PRIORITY_MODULE_IDS: readonly ModuleId[] = DRILL_MODULES.filter(

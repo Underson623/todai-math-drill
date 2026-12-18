@@ -1,13 +1,20 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
   buildProgressSummaryText,
   createInitialProgress,
+  getLocalDateString,
   getMasteryRank,
+  loadProgress,
   recordAttempt,
   recordSprint10Best,
+  STORAGE_KEY,
 } from '../progressStore';
-import { DRILL_MODULES } from '../../engine/modules';
+import { ALL_MODULE_IDS, DRILL_MODULES } from '../../engine/modules';
 import { createSeededRng } from '../../engine/mathUtils';
+
+afterEach(() => {
+  delete (globalThis as { window?: unknown }).window;
+});
 
 describe('progressStore', () => {
   it('computes mastery ranks accurately', () => {
@@ -70,5 +77,92 @@ describe('progressStore', () => {
     expect(text).toContain('10問スプリント自己ベスト: 39.5秒');
     expect(text).toContain('平方根・有理化');
     expect(text).toContain('要復習パターン上位');
+  });
+
+  it('loads legacy 6-module localStorage data without data loss and initializes new modules', () => {
+    const today = getLocalDateString();
+    const legacyPayload = {
+      version: 1,
+      theme: 'dark',
+      autoAdvance: false,
+      totalAnswered: 30,
+      totalCorrect: 24,
+      todayDate: today,
+      todayAnswered: 12,
+      streakDays: 3,
+      lastStudyDate: today,
+      bestSprint10Ms: 52300,
+      moduleStats: {
+        'sqrt-rationalize': { attempts: 6, correct: 5, totalTimeMs: 36000 },
+        'expand-factor': { attempts: 4, correct: 4, totalTimeMs: 24000 },
+        'quadratic-eq': { attempts: 10, correct: 7, totalTimeMs: 50000 },
+        'functions-quick': { attempts: 5, correct: 4, totalTimeMs: 30000 },
+        'linear-speed': { attempts: 3, correct: 2, totalTimeMs: 18000 },
+        'geometry-ratio': { attempts: 2, correct: 2, totalTimeMs: 12000 },
+      },
+      patternMisses: {
+        'quadratic-eq:factor-roots': {
+          key: 'quadratic-eq:factor-roots',
+          moduleId: 'quadratic-eq',
+          patternId: 'factor-roots',
+          patternLabel: '因数分解型の2解',
+          misses: 2,
+          lastMissedAt: '2026-01-01T00:00:00.000Z',
+        },
+      },
+      reviewQueue: [
+        {
+          signature: 'quadratic-eq:factor:-3:2',
+          moduleId: 'quadratic-eq',
+          patternId: 'factor-roots',
+          patternLabel: '因数分解型の2解',
+          addedAt: '2026-01-01T00:00:00.000Z',
+        },
+      ],
+    };
+
+    (globalThis as { window?: unknown }).window = {
+      localStorage: {
+        getItem: (key: string) => (key === STORAGE_KEY ? JSON.stringify(legacyPayload) : null),
+      },
+    };
+
+    const loaded = loadProgress();
+    expect(loaded.theme).toBe('dark');
+    expect(loaded.autoAdvance).toBe(false);
+    expect(loaded.totalAnswered).toBe(30);
+    expect(loaded.totalCorrect).toBe(24);
+    expect(loaded.todayAnswered).toBe(12);
+    expect(loaded.bestSprint10Ms).toBe(52300);
+    expect(Object.keys(loaded.moduleStats).sort()).toEqual([...ALL_MODULE_IDS].sort());
+    expect(loaded.moduleStats['quadratic-eq']).toEqual({
+      attempts: 10,
+      correct: 7,
+      totalTimeMs: 50000,
+    });
+    expect(loaded.moduleStats['solid-geometry']).toEqual({
+      attempts: 0,
+      correct: 0,
+      totalTimeMs: 0,
+    });
+    expect(loaded.moduleStats['probability-basic']).toEqual({
+      attempts: 0,
+      correct: 0,
+      totalTimeMs: 0,
+    });
+    expect(loaded.patternMisses['quadratic-eq:factor-roots']?.misses).toBe(2);
+    expect(loaded.reviewQueue).toHaveLength(1);
+
+    // Summary generation works cleanly with 8 modules (omits 0-attempt modules)
+    const summary = buildProgressSummaryText(loaded);
+    expect(summary).toContain('2次方程式: 70%');
+    expect(summary).not.toContain('空間図形と三平方の定理');
+
+    // Recording an attempt on a new module works cleanly
+    const rng = createSeededRng(99);
+    const solidProb = DRILL_MODULES.find((m) => m.id === 'solid-geometry')!.patterns[0]!.generate(rng);
+    const updated = recordAttempt(loaded, solidProb, true, 5000);
+    expect(updated.moduleStats['solid-geometry'].attempts).toBe(1);
+    expect(updated.totalAnswered).toBe(31);
   });
 });

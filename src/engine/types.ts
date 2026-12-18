@@ -4,7 +4,9 @@ export type ModuleId =
   | 'quadratic-eq'
   | 'functions-quick'
   | 'linear-speed'
-  | 'geometry-ratio';
+  | 'geometry-ratio'
+  | 'solid-geometry'
+  | 'probability-basic';
 
 export type PhaseId = 'phase0' | 'phase1';
 
