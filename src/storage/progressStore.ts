@@ -68,6 +68,8 @@ export function createInitialModuleStats(): Record<ModuleId, ModuleStat> {
     'functions-quick': { attempts: 0, correct: 0, totalTimeMs: 0 },
     'linear-speed': { attempts: 0, correct: 0, totalTimeMs: 0 },
     'geometry-ratio': { attempts: 0, correct: 0, totalTimeMs: 0 },
+    'solid-geometry': { attempts: 0, correct: 0, totalTimeMs: 0 },
+    'probability-basic': { attempts: 0, correct: 0, totalTimeMs: 0 },
   };
 }
 
@@ -141,7 +143,12 @@ export function loadProgress(): PersistedProgress {
           ? parsed.bestSprint10Ms
           : null,
       moduleStats: mergedStats,
-      patternMisses: parsed.patternMisses ?? {},
+      patternMisses:
+        parsed.patternMisses &&
+        typeof parsed.patternMisses === 'object' &&
+        !Array.isArray(parsed.patternMisses)
+          ? parsed.patternMisses
+          : {},
       reviewQueue: Array.isArray(parsed.reviewQueue) ? parsed.reviewQueue.slice(0, 60) : [],
     };
   } catch {

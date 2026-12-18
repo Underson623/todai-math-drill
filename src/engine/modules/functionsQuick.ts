@@ -2,10 +2,12 @@ import type { DrillModule, Problem, Rng } from '../types';
 import {
   formatLinearLatex,
   formatRadicalLatex,
+  formatRadicalPlain,
   fracVal,
   intVal,
   pick,
   pickNonZero,
+  radicalToNumber,
   randInt,
 } from '../mathUtils';
 
@@ -36,8 +38,11 @@ function generateLineTwoPoints(rng: Rng): Problem {
 }
 
 function generateQuadRange(rng: Rng): Problem {
-  const a = pick([-3, -2, -1, 1, 2, 3], rng);
-  const crossesZero = rng() < 0.6;
+  const useHalf = rng() < 0.25;
+  const aNum = useHalf ? pick([-1, 1], rng) : pick([-3, -2, -1, 1, 2, 3], rng);
+  const aDen = useHalf ? 2 : 1;
+  const isNeg = aNum < 0;
+  const crossesZero = rng() < 0.65;
   let p: number;
   let q: number;
 
@@ -55,30 +60,55 @@ function generateQuadRange(rng: Rng): Problem {
     p = q - randInt(1, 3, rng);
   }
 
-  const candidates = [a * p * p, a * q * q];
+  const yp = fracVal(aNum * p * p, aDen);
+  const yq = fracVal(aNum * q * q, aDen);
+  const candidates = [yp, yq];
   if (p <= 0 && 0 <= q) {
-    candidates.push(0);
+    candidates.push(intVal(0));
   }
-  const yMin = Math.min(...candidates);
-  const yMax = Math.max(...candidates);
-  const aStr = a === 1 ? '' : a === -1 ? '-' : `${a}`;
+  candidates.sort((u, v) => radicalToNumber(u) - radicalToNumber(v));
+  const yMin = candidates[0]!;
+  const yMax = candidates[candidates.length - 1]!;
+
+  const aLatex =
+    aDen === 1
+      ? aNum === 1
+        ? ''
+        : aNum === -1
+          ? '-'
+          : `${aNum}`
+      : isNeg
+        ? `-\\frac{${Math.abs(aNum)}}{${aDen}}`
+        : `\\frac{${aNum}}{${aDen}}`;
+
+  const ypStr = formatRadicalPlain(yp);
+  const yqStr = formatRadicalPlain(yq);
+  const minStr = formatRadicalPlain(yMin);
+  const maxStr = formatRadicalPlain(yMax);
+  const sigCoeff = aDen === 1 ? `${aNum}` : `${aNum}/${aDen}`;
+
+  const technique = crossesZero
+    ? isNeg
+      ? `a < 0 で上下反転、x = 0 を含むため最大値は 0。端点 ${ypStr}, ${yqStr} と比べ ${minStr} ≦ y ≦ ${maxStr}`
+      : `a > 0 で下に凸、x = 0 を含むため最小値は 0。端点 ${ypStr}, ${yqStr} と比べ ${minStr} ≦ y ≦ ${maxStr}`
+    : isNeg
+      ? `a < 0（上下反転）、x = 0 を含まないため端点 ${ypStr}, ${yqStr} を並べ ${minStr} ≦ y ≦ ${maxStr}`
+      : `a > 0、x = 0 を含まないため端点 ${ypStr}, ${yqStr} を小さい順に並べ ${minStr} ≦ y ≦ ${maxStr}`;
 
   return {
-    signature: `functions-quick:range:${a}:${p}:${q}`,
+    signature: `functions-quick:range:${sigCoeff}:${p}:${q}`,
     moduleId: 'functions-quick',
     patternId: 'quad-range',
     patternLabel: '2次関数の変域',
     difficulty: 2,
-    prompt: `$y = ${aStr}x^2$ で $${p} \\leqq x \\leqq ${q}$ のとき、\n$y$ の変域を求めよ。`,
-    expected: { kind: 'range', values: [intVal(yMin), intVal(yMax)] },
-    answerDisplay: `$${yMin} \\leqq y \\leqq ${yMax}$`,
+    prompt: `$y = ${aLatex}x^2$ で $${p} \\leqq x \\leqq ${q}$ のとき、\n$y$ の変域を求めよ。`,
+    expected: { kind: 'range', values: [yMin, yMax] },
+    answerDisplay: `$${formatRadicalLatex(yMin)} \\leqq y \\leqq ${formatRadicalLatex(yMax)}$`,
     slotLabels: ['最小値', '最大値'],
     slotSeparator: '≦ y ≦',
-    inputHint: crossesZero ? 'x = 0 をまたぐ点に注意' : '両端の値を比較',
+    inputHint: 'x = 0 を含むかと a の符号を確認',
     keypadMode: 'numeric',
-    technique: crossesZero
-      ? `x = 0 を含むので端点 (${a * p * p}, ${a * q * q}) と 0 の最小・最大をとる`
-      : `x = 0 をまたがないので両端 x = ${p}, ${q} の値 ${a * p * p}, ${a * q * q} を比べる`,
+    technique,
   };
 }
 

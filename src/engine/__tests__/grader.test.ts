@@ -68,26 +68,57 @@ describe('gradeAnswer - two-roots, pairs, ranges, and ratios', () => {
     expect(gradeAnswer(expected, ['-2, 3']).status).toBe('correct');
     expect(gradeAnswer(expected, ['3, -2']).status).toBe('correct');
     expect(gradeAnswer(expected, ['3', '-2']).status).toBe('correct');
+    expect(gradeAnswer(expected, ['－２、３']).status).toBe('correct');
+    expect(gradeAnswer(expected, ['-2 3']).status).toBe('correct');
+    expect(gradeAnswer(expected, ['3　-2']).status).toBe('correct');
+    expect(gradeAnswer(expected, ['x = -2, x = 3']).status).toBe('correct');
     expect(gradeAnswer(expected, ['2, -3']).status).toBe('incorrect');
   });
 
-  it('handles ± equivalence and detects unsimplified ±√12', () => {
+  it('handles ± equivalence, +- shorthand, single-slot two-roots, and detects unsimplified ±√12', () => {
     const pos = makeRadical(2, 3, 1);
     const neg = makeRadical(-2, 3, 1);
     const expected = { kind: 'two-roots' as const, values: [pos, neg] as [typeof pos, typeof neg] };
 
     expect(gradeAnswer(expected, ['±2√3']).status).toBe('correct');
+    expect(gradeAnswer(expected, ['±2√3', '']).status).toBe('correct');
+    expect(gradeAnswer(expected, ['+-2√3']).status).toBe('correct');
+    expect(gradeAnswer(expected, ['-+2√3']).status).toBe('correct');
+    expect(gradeAnswer(expected, ['∓2√3']).status).toBe('correct');
+    expect(gradeAnswer(expected, ['x = ±2√3']).status).toBe('correct');
     expect(gradeAnswer(expected, ['2√3, -2√3']).status).toBe('correct');
     expect(gradeAnswer(expected, ['-2√3, 2√3']).status).toBe('correct');
     expect(gradeAnswer(expected, ['±√12']).status).toBe('needs_simplification');
+    expect(gradeAnswer(expected, ['±√(12)']).status).toBe('needs_simplification');
     expect(gradeAnswer(expected, ['2√3']).status).toBe('incorrect');
   });
 
-  it('grades range and ordered pairs strictly in slot order', () => {
+  it('accepts single root or repeated root for double roots', () => {
+    const expected = { kind: 'two-roots' as const, values: [intVal(3), intVal(3)] as [ReturnType<typeof intVal>, ReturnType<typeof intVal>] };
+    expect(gradeAnswer(expected, ['3']).status).toBe('correct');
+    expect(gradeAnswer(expected, ['3', '']).status).toBe('correct');
+    expect(gradeAnswer(expected, ['3', '3']).status).toBe('correct');
+    expect(gradeAnswer(expected, ['3, 3']).status).toBe('correct');
+    expect(gradeAnswer(expected, ['x = 3']).status).toBe('correct');
+    expect(gradeAnswer(expected, ['6/2']).status).toBe('needs_simplification');
+    expect(gradeAnswer(expected, ['-3']).status).toBe('incorrect');
+  });
+
+  it('grades range and ordered pairs strictly in slot order and accepts inequality or full-width comma', () => {
     const rangeExp = { kind: 'range' as const, values: [intVal(0), intVal(18)] as [ReturnType<typeof intVal>, ReturnType<typeof intVal>] };
     expect(gradeAnswer(rangeExp, ['0', '18']).status).toBe('correct');
+    expect(gradeAnswer(rangeExp, ['0≦y≦18']).status).toBe('correct');
+    expect(gradeAnswer(rangeExp, ['0 <= y <= 18']).status).toBe('correct');
+    expect(gradeAnswer(rangeExp, ['０≤ｙ≤１８']).status).toBe('correct');
+    expect(gradeAnswer(rangeExp, ['０，１８']).status).toBe('correct');
     expect(gradeAnswer(rangeExp, ['18', '0']).status).toBe('incorrect');
+    expect(gradeAnswer(rangeExp, ['18≦y≦0']).status).toBe('incorrect');
+    expect(gradeAnswer(rangeExp, ['0, 18, 20']).status).toBe('incorrect');
     expect(gradeAnswer(rangeExp, ['2', '18']).status).toBe('incorrect');
+
+    const pairExp = { kind: 'pair' as const, values: [intVal(2), intVal(-5)] as [ReturnType<typeof intVal>, ReturnType<typeof intVal>] };
+    expect(gradeAnswer(pairExp, ['２，−５']).status).toBe('correct');
+    expect(gradeAnswer(pairExp, ['2, -5, 1']).status).toBe('incorrect');
   });
 
   it('grades ratios and detects unreduced ratios', () => {

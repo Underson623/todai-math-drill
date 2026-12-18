@@ -133,6 +133,8 @@ function parseLatexNodes(src: string): React.ReactNode[] {
         nodes.push(<span key={`sym-${key++}`}>°</span>);
       } else if (cmd === 'times') {
         nodes.push(<span key={`sym-${key++}`} className="mx-[0.1em]">×</span>);
+      } else if (cmd === 'pi') {
+        nodes.push(<span key={`sym-${key++}`}>π</span>);
       } else {
         nodes.push(<span key={`cmd-${key++}`}>{cmd}</span>);
       }
