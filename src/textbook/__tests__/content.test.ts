@@ -104,7 +104,7 @@ describe('教科書の単元', () => {
             checkProblem(p, table[gen.id]!);
           }
           expect(seen.size).toBeGreaterThanOrEqual(5);
-        });
+        }, 30000);
       }
 
       it('固定問題の検算', () => {

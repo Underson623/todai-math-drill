@@ -11,6 +11,8 @@ export interface GeomSpec {
   segments?: (string | [string, string])[];
   dashed?: (string | [string, string])[];
   circles?: { c: string; r: number }[];
+  /** 立体の底面。手前の半分は実線、奥の半分は破線 */
+  ellipses?: { c: string; rx: number; ry: number }[];
   /** 斜線で塗る多角形（点名の列） */
   shade?: string[][];
   /** 直角記号 [頂点, 腕1, 腕2] */
@@ -47,6 +49,11 @@ export function geom(spec: GeomSpec): string {
     xs.push(x - c.r, x + c.r);
     ys.push(y - c.r, y + c.r);
   }
+  for (const e of spec.ellipses ?? []) {
+    const [x, y] = at(e.c);
+    xs.push(x - e.rx, x + e.rx);
+    ys.push(y - e.ry, y + e.ry);
+  }
   const minX = Math.min(...xs);
   const maxY = Math.max(...ys);
   const spanX = Math.max(...xs) - minX || 1;
@@ -77,6 +84,18 @@ export function geom(spec: GeomSpec): string {
     out.push(
       `<circle cx="${sx(at(c.c))}" cy="${sy(at(c.c))}" r="${n2(c.r * scale)}" fill="none" stroke="currentColor" stroke-width="1.4"/>`,
     );
+  }
+  for (const e of spec.ellipses ?? []) {
+    const x = sx(at(e.c));
+    const y = sy(at(e.c));
+    const rx = n2(e.rx * scale);
+    const ry = n2(e.ry * scale);
+    const half = (sweep: 0 | 1, dash: boolean) =>
+      out.push(
+        `<path d="M${n2(x - rx)} ${y} A${rx} ${ry} 0 0 ${sweep} ${n2(x + rx)} ${y}" fill="none" stroke="currentColor" stroke-width="1.4"${dash ? ' stroke-dasharray="4 3"' : ''}/>`,
+      );
+    half(0, false);
+    half(1, true);
   }
   for (const s of spec.segments ?? []) line(s, false);
   for (const s of spec.dashed ?? []) line(s, true);

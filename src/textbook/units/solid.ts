@@ -13,11 +13,12 @@ const cuboid = (a: string, b: string, c: string) =>
 
 const cone = (r: string, l: string) =>
   geom({
-    points: { O: [0, 8], H: [0, 0], A: [4, 0], B: [-4, 0], C: [0, -1.2], D: [0, 1.2] },
-    segments: ['OA', 'OB', 'BC', 'CA'],
-    dashed: ['AD', 'DB', 'OH', 'HA'],
+    points: { O: [0, 8], H: [0, 0], A: [4, 0], B: [-4, 0] },
+    ellipses: [{ c: 'H', rx: 4, ry: 1.2 }],
+    segments: ['OA', 'OB'],
+    dashed: ['OH', 'HA'],
     right: [['H', 'O', 'A']],
-    hidden: ['B', 'C', 'D'],
+    hidden: ['B'],
     lengths: [['H', 'A', r], ['O', 'A', l]],
     width: 170,
     alt: '円錐の頂点O、底面の中心H、底面の周上の点A',
