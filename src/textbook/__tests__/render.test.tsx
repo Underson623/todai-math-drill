@@ -113,3 +113,40 @@ describe('図形の点の名前', () => {
     expect([...bad]).toEqual([]);
   });
 });
+
+describe('公式の図の語句ラベル', () => {
+  it('線の上に重ならない', () => {
+    const bad: string[] = [];
+    for (const u of UNITS) {
+      u.lessons.forEach((lesson, i) => {
+        const svg = lesson.figure ?? '';
+        const segments = [...svg.matchAll(/<line x1="([-\d.]+)" y1="([-\d.]+)" x2="([-\d.]+)" y2="([-\d.]+)"/g)].map((m) => m.slice(1).map(Number));
+        for (const m of svg.matchAll(/<path d="(M[^"]*)"/g)) {
+          let at = [0, 0];
+          for (const c of m[1]!.matchAll(/([MLHV])\s*([-\d.]+)(?:[ ,]([-\d.]+))?/g)) {
+            const v = Number(c[2]);
+            const to = c[1] === 'H' ? [v, at[1]!] : c[1] === 'V' ? [at[0]!, v] : [v, Number(c[3])];
+            if (c[1] !== 'M') segments.push([...at, ...to]);
+            at = to;
+          }
+        }
+        for (const m of svg.matchAll(/<text x="([-\d.]+)" y="([-\d.]+)"([^>]*)>([^<]{2,})<\/text>/g)) {
+          const size = Number(/font-size="(\d+)"/.exec(m[3]!)?.[1] ?? 11);
+          const anchor = /text-anchor="(\w+)"/.exec(m[3]!)?.[1] ?? 'start';
+          const w = textWidth(m[4]!, size);
+          const left = Number(m[1]) - (anchor === 'middle' ? w / 2 : anchor === 'end' ? w : 0);
+          const middle = /dominant-baseline="central"/.test(m[3]!);
+          const top = Number(m[2]) - (middle ? size / 2 : size * 0.75);
+          const bottom = top + size * 0.8;
+          const crossed = (segments as [number, number, number, number][]).some(([x1, y1, x2, y2]) =>
+            Array.from({ length: 201 }, (_, k) => [x1 + ((x2 - x1) * k) / 200, y1 + ((y2 - y1) * k) / 200] as const).some(
+              ([x, y]) => x > left + 1 && x < left + w - 1 && y > top + 1 && y < bottom - 1,
+            ),
+          );
+          if (crossed) bad.push(`${u.id} 公式${i} ${m[4]}`);
+        }
+      });
+    }
+    expect(bad).toEqual([]);
+  });
+});

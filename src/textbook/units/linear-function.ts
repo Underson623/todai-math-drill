@@ -20,7 +20,7 @@ const unit: UnitDef = {
         x: [-2, 6],
         y: [-1, 8],
         lines: [{ m: 1, n: 1 }],
-        points: [{ at: [1, 2], label: '(1,2)', place: 'nw' }, { at: [4, 5], label: '(4,5)', place: 'nw' }],
+        points: [{ at: [1, 2], label: '(1,2)', place: 'se' }, { at: [4, 5], label: '(4,5)', place: 'nw' }],
         box: [1, 4, 2, 5],
         alt: '2点を通る直線と増加量の長方形',
       }),
