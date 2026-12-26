@@ -33,6 +33,8 @@ export interface PrintItem {
   problem: TbProblem;
   /** 紙で解いた結果。null は未入力 */
   result: boolean | null;
+  /** 結果を入力した時刻（端末間で食い違うときは新しい方を採る） */
+  at?: string;
   /** 復習として出した予定のキー。紙の結果はこの予定へ反映する */
   reviewKey?: string;
 }

@@ -150,6 +150,7 @@ const Question: React.FC<Numbered & { proofLines?: number }> = ({ item, no, proo
       </div>
       {proofLines ? (
         <>
+          {!p.proof && <p className="pr-note">解き方を、式と言葉で下の欄に書く。</p>}
           {p.fields.length > 0 && (
             <div className="pr-answers">
               {p.fields.map((f, i) => (

@@ -2,6 +2,7 @@
  * 端末間の記録の書き出しと統合。
  * 解答数は端末ごとの値を持ち寄って合計するので、同じファイルを何度読んでも増えない。
  */
+import type { Level } from '../textbook/types';
 import { addDays, emptyUnitStat, MAX_PRINTS, MAX_REVIEWS, parseTextbookState } from '../textbook/state';
 import type { PrintRecord, ReviewEntry, UnitStat } from '../textbook/state';
 import type { ModuleStat, PatternMissRecord, PersistedProgress, ReviewQueueItem } from './progressStore';
@@ -18,6 +19,46 @@ export interface DeviceSnapshot {
   moduleStats: Record<string, ModuleStat>;
   patternMisses: Record<string, PatternMissRecord>;
   unitStats: Record<string, UnitStat>;
+  /** 以下は後から追加した項目。以前の書き出しには無い */
+  solvedPatterns?: string[];
+  printLog?: Record<string, PrintLogEntry>;
+}
+
+/** プリントの結果を1問数えた記録 */
+export interface PrintLogEntry {
+  unitId: string;
+  level: Level;
+  correct: boolean;
+  date: string;
+  at: string;
+}
+
+/** 約1年分。古いものから捨てる */
+const MAX_PRINT_LOG = 4000;
+
+export function trimPrintLog(log: Record<string, PrintLogEntry>): Record<string, PrintLogEntry> {
+  const list = Object.entries(log);
+  if (list.length <= MAX_PRINT_LOG) return log;
+  return Object.fromEntries(list.sort((a, b) => b[1].at.localeCompare(a[1].at)).slice(0, MAX_PRINT_LOG));
+}
+
+export const parseSolved = (raw: unknown): string[] =>
+  Array.isArray(raw) ? [...new Set(raw.filter((x): x is string => typeof x === 'string'))] : [];
+
+export function parsePrintLog(raw: unknown): Record<string, PrintLogEntry> {
+  const out: Record<string, PrintLogEntry> = {};
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return out;
+  for (const [key, e] of Object.entries(raw as Record<string, PrintLogEntry>)) {
+    const ok =
+      e &&
+      typeof e.unitId === 'string' &&
+      (e.level === 'practice' || e.level === 'applied') &&
+      typeof e.correct === 'boolean' &&
+      typeof e.date === 'string' &&
+      typeof e.at === 'string';
+    if (ok) out[key] = e;
+  }
+  return out;
 }
 
 export const EXPORT_APP = 'math-sprint';
@@ -58,6 +99,8 @@ export function parseSnapshot(raw: unknown): DeviceSnapshot | null {
     moduleStats,
     patternMisses,
     unitStats: parseTextbookState({ unitStats: raw.unitStats }).unitStats,
+    solvedPatterns: parseSolved(raw.solvedPatterns),
+    printLog: parsePrintLog(raw.printLog),
   };
 }
 
@@ -84,7 +127,26 @@ function ownSnapshot(state: PersistedProgress, updatedAt: string): DeviceSnapsho
     moduleStats: state.moduleStats,
     patternMisses: state.patternMisses,
     unitStats: state.textbook.unitStats,
+    solvedPatterns: state.solvedPatterns,
+    printLog: state.printLog,
   };
+}
+
+/** 同じプリントの同じ問題を複数の端末で数えた分。最後に入力した1回を残して返す */
+function duplicates(all: DeviceSnapshot[]): { snap: DeviceSnapshot; entry: PrintLogEntry }[] {
+  const latest = new Map<string, { snap: DeviceSnapshot; entry: PrintLogEntry }>();
+  const extra: { snap: DeviceSnapshot; entry: PrintLogEntry }[] = [];
+  for (const snap of all) {
+    for (const [key, entry] of Object.entries(snap.printLog ?? {})) {
+      const prev = latest.get(key);
+      if (!prev) latest.set(key, { snap, entry });
+      else if (entry.at > prev.entry.at) {
+        extra.push(prev);
+        latest.set(key, { snap, entry });
+      } else extra.push({ snap, entry });
+    }
+  }
+  return extra;
 }
 
 /** 各端末の「連続した学習日の区間」をつなげて、最新の区間の日数を数える */
@@ -148,12 +210,29 @@ export function combineProgress(state: PersistedProgress): PersistedProgress {
     }
   }
 
+  const extra = duplicates(all);
+  for (const { entry } of extra) {
+    const s = unitStats[entry.unitId];
+    if (!s) continue;
+    const attempts = entry.level === 'practice' ? 'practiceAttempts' : 'appliedAttempts';
+    const correct = entry.level === 'practice' ? 'practiceCorrect' : 'appliedCorrect';
+    s[attempts] = Math.max(0, s[attempts] - 1);
+    if (entry.correct) s[correct] = Math.max(0, s[correct] - 1);
+  }
+  const extraToday = extra.filter(
+    ({ snap, entry }) => entry.date === state.todayDate && snap.todayDate === state.todayDate,
+  ).length;
+
   const bests = all.map((s) => s.bestSprint10Ms).filter((v): v is number => v !== null);
   return {
     ...state,
-    totalAnswered: sum((s) => s.totalAnswered),
-    totalCorrect: sum((s) => s.totalCorrect),
-    todayAnswered: sum((s) => (s.todayDate === state.todayDate ? s.todayAnswered : 0)),
+    totalAnswered: Math.max(0, sum((s) => s.totalAnswered) - extra.length),
+    totalCorrect: Math.max(0, sum((s) => s.totalCorrect) - extra.filter((d) => d.entry.correct).length),
+    todayAnswered: Math.max(
+      0,
+      sum((s) => (s.todayDate === state.todayDate ? s.todayAnswered : 0)) - extraToday,
+    ),
+    solvedPatterns: [...new Set(all.flatMap((s) => s.solvedPatterns ?? []))],
     ...combinedStreak(all),
     bestSprint10Ms: bests.length ? Math.min(...bests) : null,
     moduleStats,
@@ -217,10 +296,13 @@ function mergePrints(a: PrintRecord[], b: PrintRecord[]): PrintRecord[] {
     map.set(remote.id, {
       ...local,
       ...(enteredOn ? { enteredOn } : {}),
-      items: local.items.map((item) => ({
-        ...item,
-        result: item.result ?? remote.items.find((i) => i.id === item.id)?.result ?? null,
-      })),
+      // 両方に結果があるときは、後から入力した方を採る
+      items: local.items.map((item) => {
+        const other = remote.items.find((i) => i.id === item.id);
+        const take =
+          other && other.result !== null && (item.result === null || (other.at ?? '') > (item.at ?? ''));
+        return take ? { ...item, result: other.result, ...(other.at ? { at: other.at } : {}) } : item;
+      }),
     });
   }
   return [...map.values()].sort((x, y) => y.id.localeCompare(x.id)).slice(0, MAX_PRINTS);

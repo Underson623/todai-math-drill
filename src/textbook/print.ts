@@ -1,6 +1,7 @@
 /** 今日のプリントの出題を組み立てる */
 import type { PersistedProgress } from '../storage/progressStore';
-import { fromGenerator, fromBank, getUnit, problemFromSource, UNITS } from './registry';
+import { DRILL_MODULES } from '../engine/modules';
+import { fromGenerator, fromBank, getUnit, problemFromSource, unitIdForDrill, UNITS } from './registry';
 import { makeRng } from './rng';
 import { dueReviews, unitRank } from './state';
 import type { PrintItem, PrintRecord, ReviewEntry } from './state';
@@ -18,6 +19,34 @@ export const PRINT_PLAN = {
 export function currentUnit(state: PersistedProgress): UnitDef {
   const chosen = state.textbook.currentUnitId ? getUnit(state.textbook.currentUnitId) : undefined;
   return chosen ?? UNITS.find((u) => unitRank(state.textbook.unitStats[u.id]) !== '定着') ?? UNITS[0]!;
+}
+
+/**
+ * 解いた記録のある単元。教科書の解答と、計算ドリルで解いたパターンから読み取る。
+ * パターンを記録する前の履歴は、誤答の記録と、単元が1つに決まる分野だけを使う
+ */
+export function learnedUnitIds(state: PersistedProgress): Set<string> {
+  const out = new Set<string>();
+  for (const [id, s] of Object.entries(state.textbook.unitStats)) {
+    if (s.practiceAttempts + s.appliedAttempts > 0) out.add(id);
+  }
+  const addDrill = (drill: string) => {
+    const unit = unitIdForDrill(drill);
+    if (unit) out.add(unit);
+  };
+  [...state.solvedPatterns, ...Object.keys(state.patternMisses)].forEach(addDrill);
+  // 復習予定は解いて間違えた記録。端末間の統合でも残る
+  for (const r of state.textbook.reviews) {
+    if (r.key.startsWith('drill:')) addDrill(r.sourceId);
+    else if (r.unitId) out.add(r.unitId);
+  }
+  for (const module of DRILL_MODULES) {
+    if (!state.moduleStats[module.id]?.attempts) continue;
+    const units = new Set(module.patterns.map((p) => unitIdForDrill(`${module.id}:${p.id}`)));
+    const [only] = units;
+    if (units.size === 1 && only) out.add(only);
+  }
+  return out;
 }
 
 /** 苦手: 教科書の正答率が低い単元と、ドリルの誤答が多いパターン */
@@ -101,12 +130,15 @@ export function composePrint(
     return !!problem;
   };
 
+  // 混ぜてよいのは、解いた記録のある単元と現在の単元だけ
+  const allowed = learnedUnitIds(state).add(unit.id);
+
   // 復習期限: 記述問題は STEP 3 の形でしか出せないので除く
   let reviews = 0;
   for (const entry of dueReviews(state.textbook.reviews, date)) {
     if (reviews >= plan.review) break;
     const p = fromReview(entry, `${seed}-review-${reviews}`);
-    if (!p || isProof(p) || used.has(p.key)) continue;
+    if (!p || isProof(p) || used.has(p.key) || !allowed.has(p.unitId)) continue;
     used.add(p.key);
     add('review', p, entry.key);
     reviews += 1;
@@ -116,10 +148,11 @@ export function composePrint(
   for (const source of weakSources(state)) {
     if (weak >= plan.weak) break;
     const target = getUnit(source.unitId)!;
+    if (!allowed.has(target.id)) continue;
     const p = source.drill
       ? fromDrill(source.drill, `${seed}-weak-${weak}`)
       : supply(target, 'practice', `${seed}-weak`, used)();
-    if (!p || isProof(p)) continue;
+    if (!p || isProof(p) || !allowed.has(p.unitId)) continue;
     used.add(p.key);
     add('weak', p);
     weak += 1;
@@ -128,31 +161,35 @@ export function composePrint(
   const practice = supply(unit, 'practice', seed, used);
   while (items.length < plan.practice) if (!add('practice', practice())) break;
 
-  // 演習: 現在の単元が中心。休日版の後半と不足分は、学習した単元を混ぜる
+  // 演習: 現在の単元が中心。休日版の後半は、解いたことのある単元を混ぜる
   const applied = supply(unit, 'applied', seed, used);
   const own = variant === 'holiday' ? 2 : plan.applied;
   let appliedCount = 0;
   while (appliedCount < own && add('applied', applied())) appliedCount += 1;
   const rng = makeRng(`${seed}/mix`);
-  const others = UNITS.filter((u) => u.id !== unit.id)
-    .map((u) => ({
-      u,
-      // 解いたことのある単元、次に現在より前の単元を先にする
-      order: (state.textbook.unitStats[u.id] ? 0 : u.order < unit.order ? 1 : 2) + rng(),
-    }))
-    .sort((a, b) => a.order - b.order);
-  for (const { u } of others) {
+  const others = UNITS.filter((u) => u.id !== unit.id && allowed.has(u.id))
+    .map((u) => ({ u, order: rng() }))
+    .sort((a, b) => a.order - b.order)
+    .map((x) => x.u);
+  for (const u of others) {
     if (appliedCount >= plan.applied) break;
     if (add('applied', supply(u, 'applied', seed, used)())) appliedCount += 1;
   }
+  // 足りない分は現在の単元の別の問題で埋める（記述だけの単元は練習問題を使う）
+  while (appliedCount < plan.applied && add('applied', applied() ?? practice())) appliedCount += 1;
 
-  // 証明・記述は現在の単元にあればそこから、なければ文字式の論証から
-  const proofUnits = [unit, getUnit('algebra-proof')!];
-  for (const target of proofUnits) {
-    const p =
-      supply(target, 'applied', seed, used, true)() ?? supply(target, 'practice', seed, used, true)();
-    if (add('proof', p)) break;
-  }
+  // 証明・記述: 現在の単元、次に解いたことのある単元。どちらにもなければ現在の単元の問題を記述形式で出す
+  const algebra = getUnit('algebra-proof')!;
+  const proofUnits = [unit, ...[algebra, ...others].filter((u) => allowed.has(u.id))];
+  const proofProblem = () => {
+    for (const target of proofUnits) {
+      const p =
+        supply(target, 'applied', seed, used, true)() ?? supply(target, 'practice', seed, used, true)();
+      if (p) return p;
+    }
+    return applied() ?? practice();
+  };
+  add('proof', proofProblem());
 
   return { id: `${date}-${variant}-${seed}`, date, variant, unitId: unit.id, items };
 }

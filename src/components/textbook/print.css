@@ -227,6 +227,11 @@
   flex: none;
   margin: 0;
 }
+.pr-note {
+  flex: none;
+  margin: 0;
+  font-size: 8.5pt;
+}
 .pr-question .tb-figure {
   flex: none;
 }

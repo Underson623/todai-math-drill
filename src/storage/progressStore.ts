@@ -12,7 +12,7 @@ import {
 import type { TextbookState } from '../textbook/state';
 import { UNITS, unitIdForDrill } from '../textbook/registry';
 import type { TbProblem } from '../textbook/types';
-import { newDeviceId, parsePeers, queueKey } from './sync';
+import { newDeviceId, parsePeers, queueKey, parsePrintLog, parseSolved, trimPrintLog, type PrintLogEntry } from './sync';
 import type { DeviceSnapshot } from './sync';
 
 export type ThemeMode = 'light' | 'dark';
@@ -64,6 +64,10 @@ export interface PersistedProgress {
   deviceId: string;
   /** 読み込んだ他の端末の集計 */
   peers: Record<string, DeviceSnapshot>;
+  /** ドリルで解いたことのあるパターン（'moduleId:patternId'） */
+  solvedPatterns: string[];
+  /** この端末で数えたプリントの結果。キーは 'プリントID|問題ID'。2台で入力しても1回にする */
+  printLog: Record<string, PrintLogEntry>;
 }
 
 export const STORAGE_KEY = 'math-sprint-progress-v1';
@@ -114,6 +118,8 @@ export function createInitialProgress(
     textbook: createTextbookState(),
     deviceId: newDeviceId(),
     peers: {},
+    solvedPatterns: [],
+    printLog: {},
   };
 }
 
@@ -206,6 +212,8 @@ export function loadProgress(): PersistedProgress {
         : migrateTextbook(reviewQueue),
       deviceId: typeof parsed.deviceId === 'string' ? parsed.deviceId : initial.deviceId,
       peers: parsePeers(parsed.peers),
+      solvedPatterns: parseSolved(parsed.solvedPatterns),
+      printLog: parsePrintLog(parsed.printLog),
     };
   } catch {
     return initial;
@@ -303,15 +311,20 @@ export function recordPrintResults(
   const record = state.textbook.prints.find((p) => p.id === printId);
   if (!record) return state;
   let next = state;
+  const printLog = { ...state.printLog };
+  const at = now.toISOString();
   const items = record.items.map((item) => {
     const result = results[item.id];
     if (item.result !== null || result === undefined) return item;
     next = recordTextbookAttempt(next, item.problem, result, now, item.reviewKey);
-    return { ...item, result };
+    const { unitId, level } = item.problem;
+    printLog[`${printId}|${item.id}`] = { unitId, level, correct: result, date: getLocalDateString(now), at };
+    return { ...item, result, at };
   });
   const enteredOn = getLocalDateString(now);
   return {
     ...next,
+    printLog: trimPrintLog(printLog),
     textbook: {
       ...next.textbook,
       prints: next.textbook.prints.map((p) =>
@@ -341,6 +354,9 @@ export function recordAttempt(
   };
 
   const patternKey = `${problem.moduleId}:${problem.patternId}`;
+  const solvedPatterns = state.solvedPatterns.includes(patternKey)
+    ? state.solvedPatterns
+    : [...state.solvedPatterns, patternKey];
   const nextPatternMisses = { ...state.patternMisses };
   let nextReviewQueue = [...state.reviewQueue];
   const removed: ReviewQueueItem[] = [];
@@ -387,6 +403,7 @@ export function recordAttempt(
 
   return {
     ...countAnswer(state, isCorrect, now),
+    solvedPatterns,
     textbook: {
       ...state.textbook,
       resolved: trimResolved(state.textbook.resolved, removed, now),
