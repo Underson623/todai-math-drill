@@ -25,17 +25,20 @@ const flat = (s: string) =>
   s.replace(/\$/g, '').replace(/²/g, '^2').replace(/³/g, '^3').replace(/\^\{(\d)\}/g, '^$1').replace(/\\ /g, ' ');
 
 /** 答えが「それだけで1つの値」として書かれているか（4 が 14 や -4 の中にあるのは数えない） */
-function hasToken(line: string, token: string): boolean {
+function countToken(line: string, token: string): number {
+  let count = 0;
   for (let at = line.indexOf(token); at >= 0; at = line.indexOf(token, at + 1)) {
     const before = line.slice(0, at).trimEnd();
     const after = line.slice(at + token.length);
     if (/(\d|[a-zA-Z^_{}+\-×÷*/]|\\times|\\div|\\pm)$/.test(before)) continue;
     if (/^(\d|\\sqrt|[a-zA-Z]|\^(?!\\circ|\{\\circ)|\})/.test(after)) continue;
     if (/^\s*([+\-×÷*/=]|\\times|\\div)/.test(after)) continue;
-    return true;
+    count++;
   }
-  return false;
+  return count;
 }
+
+const hasToken = (line: string, token: string) => countToken(line, token) > 0;
 
 function concludes(f: Field, line: string): boolean {
   const s = flat(line);
@@ -184,6 +187,12 @@ describe('解説', () => {
       for (const f of p.fields) {
         expect(concludes(f, last), `${p.prompt}\n最終行: ${last}\n欄: ${f.label} ${JSON.stringify(f)}`).toBe(true);
       }
+      // 同じ値の解答欄が複数あるときは、その数だけ書く（片方だけで通さない）
+      const same = new Map<string, number>();
+      for (const f of p.fields) if (f.type === 'value') same.set(tex(f.answer), (same.get(tex(f.answer)) ?? 0) + 1);
+      for (const [token, n] of same) {
+        expect(countToken(flat(last), token), `${p.prompt}\n最終行: ${last}\n${token} が ${n} 回要る`).toBeGreaterThanOrEqual(n);
+      }
     }
   });
 
@@ -235,5 +244,14 @@ describe('難易度の表記', () => {
     for (const u of UNITS) {
       expect([...u.generators, ...u.bank].some((x) => x.level === 'applied' && x.difficulty === 3), u.id).toBe(true);
     }
+  });
+});
+
+describe('証明の自己採点', () => {
+  it.each(['b-even-product', 'b-odd-squares'])('%s の観点は、その問題の式に触れる', (id) => {
+    const p = problemFromSource(`algebra-proof/${id}`, '0')!;
+    const items = p.proof!.checklist.join('\n');
+    expect(items).not.toMatch(/5でくくり|余り/);
+    expect(items).toContain(id === 'b-even-product' ? '2n(2n+2)' : '8');
   });
 });

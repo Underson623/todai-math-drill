@@ -19,8 +19,6 @@ export interface GeomSpec {
   right?: [string, string, string][];
   /** 線分の中点付近に書く長さなど */
   lengths?: [string, string, string][];
-  /** 点名を置く向き（数学座標）。省くと図の中心から外向き */
-  labelDirs?: Record<string, Pt>;
   /** 点名を表示しない点 */
   hidden?: string[];
   /** 自由な位置のラベル */
@@ -136,16 +134,49 @@ export function geom(spec: GeomSpec): string {
     label(mx + nx * off, my + ny * off, text);
   }
   const hidden = new Set(spec.hidden ?? []);
+  const edges = [...(spec.segments ?? []), ...(spec.dashed ?? [])].map((s) => {
+    const [a, b] = pair(s);
+    return [sx(at(a)), sy(at(a)), sx(at(b)), sy(at(b))] as const;
+  });
+  const placed: Pt[] = [];
+  /** 点名を (x, y) に置いたときの、線・円・ほかの点や点名までの余白 */
+  const room = (x: number, y: number, own: string) => {
+    let d = Infinity;
+    for (const [x1, y1, x2, y2] of edges) {
+      const len = (x2 - x1) ** 2 + (y2 - y1) ** 2 || 1;
+      const t = Math.max(0, Math.min(1, ((x - x1) * (x2 - x1) + (y - y1) * (y2 - y1)) / len));
+      d = Math.min(d, Math.hypot(x - x1 - t * (x2 - x1), y - y1 - t * (y2 - y1)));
+    }
+    for (const c of spec.circles ?? []) {
+      d = Math.min(d, Math.abs(Math.hypot(x - sx(at(c.c)), y - sy(at(c.c))) - c.r * scale));
+    }
+    for (const name of names) {
+      if (name !== own && !hidden.has(name)) d = Math.min(d, Math.hypot(x - sx(at(name)), y - sy(at(name))) - 2);
+    }
+    for (const [px, py] of placed) d = Math.min(d, Math.hypot(x - px, y - py) - 3);
+    return d;
+  };
   for (const name of names) {
     if (hidden.has(name)) continue;
     const x = sx(at(name));
     const y = sy(at(name));
-    const dir = spec.labelDirs?.[name];
-    const dx = dir ? dir[0] : x - cx;
-    const dy = dir ? -dir[1] : y - cy;
-    const len = Math.hypot(dx, dy);
+    const outward = Math.hypot(x - cx, y - cy) < 1 ? -Math.PI / 4 : Math.atan2(y - cy, x - cx);
+    const spot = (angle: number, r: number): Pt => [x + Math.cos(angle) * r, y + Math.sin(angle) * r];
+    // 図の中心から外向きが基本。線に近いときは、まわりで余白の大きい向きへ移す
+    let best = spot(outward, 11);
+    if (room(best[0], best[1], name) < 6.5) {
+      let score = -Infinity;
+      for (const r of [11, 13]) {
+        for (let k = -11; k <= 12; k += 1) {
+          const p = spot(outward + (k * Math.PI) / 12, r);
+          const value = Math.min(room(p[0], p[1], name), 8) - Math.abs(k) * 0.04 - (r - 11) * 0.2;
+          if (value > score) [score, best] = [value, p];
+        }
+      }
+    }
+    placed.push(best);
     out.push(`<circle cx="${x}" cy="${y}" r="1.8" fill="currentColor"/>`);
-    label(len < 1 ? x + 9 : x + (dx / len) * 11, len < 1 ? y - 9 : y + (dy / len) * 11, name, true);
+    label(best[0], best[1], name, true);
   }
   for (const t of spec.texts ?? []) label(sx(t.at), sy(t.at), t.text);
   return svg(width, height, spec.alt, out.join(''));
@@ -179,11 +210,13 @@ export interface PlotSpec {
   parabolas?: { a: number; from?: number; to?: number; label?: string }[];
   lines?: { m: number; n: number; label?: string; dashed?: boolean }[];
   /** place はラベルを置く向き。省くと右上（右端では左上） */
-  points?: { at: Pt; label?: string; place?: 'ne' | 'nw' | 'se' | 'sw' | 's' }[];
+  points?: { at: Pt; label?: string; place?: 'ne' | 'nw' | 'se' | 'sw' | 's' | 'w' }[];
   /** 斜線で塗る多角形 */
   shade?: Pt[];
   /** 破線の長方形（変域の箱） */
   box?: [number, number, number, number];
+  /** 原点の O を右下に置く（左下を直線が通る図） */
+  originRight?: boolean;
   alt: string;
 }
 
@@ -216,7 +249,7 @@ export function plot(spec: PlotSpec): string {
   path(`M${sx(0) - 3} 13 L${sx(0)} 8 L${sx(0) + 3} 13`, 0.9);
   text(W - 9, sy(0) - 5, 'x');
   text(sx(0) + 6, 13, 'y');
-  text(sx(0) - 4, sy(0) + 11, 'O', 'end');
+  text(sx(0) + (spec.originRight ? 4 : -4), sy(0) + 11, 'O', spec.originRight ? 'start' : 'end');
   if (spec.box) {
     const [bx0, bx1, by0, by1] = spec.box;
     path(`M${sx(bx0)} ${sy(by0)} H${sx(bx1)} V${sy(by1)} H${sx(bx0)} Z`, 0.9, '4 3');
@@ -260,8 +293,8 @@ export function plot(spec: PlotSpec): string {
     out.push(`<circle cx="${sx(x)}" cy="${sy(y)}" r="2.8" fill="currentColor"/>`);
     if (p.label) {
       const place = p.place ?? (sx(x) < W * 0.72 ? 'ne' : 'nw');
-      const dx = place === 's' ? 0 : place.endsWith('e') ? 5 : -5;
-      const dy = place.startsWith('n') ? -5 : 13;
+      const dx = place === 's' ? 0 : place === 'w' ? -7 : place.endsWith('e') ? 5 : -5;
+      const dy = place.startsWith('n') ? -5 : place === 'w' ? 1 : 13;
       text(sx(x) + dx, sy(y) + dy, p.label, place === 's' ? 'middle' : dx > 0 ? 'start' : 'end');
     }
   }

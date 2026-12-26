@@ -71,31 +71,45 @@ describe('図のラベル', () => {
   });
 });
 
-describe('直方体の頂点ラベル', () => {
-  const solid = UNITS.find((u) => u.id === 'solid')!;
-  const figures = [
-    ...solid.lessons.map((l) => l.figure ?? ''),
-    ...solid.examples.map((e) => e.figure ?? ''),
-    ...solid.bank.map((b) => fromBank(solid, b).figure ?? ''),
-    ...solid.generators.flatMap((g) =>
-      Array.from({ length: 50 }, (_, i) => fromGenerator(solid, g, `v${i}`).figure ?? ''),
-    ),
-  ].filter((svg) => /aria-label="(直方体|立方体)/.test(svg));
+describe('図形の点の名前', () => {
+  const figures = UNITS.flatMap((u) =>
+    [
+      ...u.lessons.map((l, i) => [`${u.id} 公式${i}`, l.figure ?? ''] as const),
+      ...u.examples.map((e, i) => [`${u.id} 例題${i}`, e.figure ?? ''] as const),
+      ...u.bank.map((b) => [`${u.id}/${b.id}`, fromBank(u, b).figure ?? ''] as const),
+      ...u.generators.flatMap((g) =>
+        Array.from({ length: 100 }, (_, i) => [`${u.id}/${g.id}`, fromGenerator(u, g, `v${i}`).figure ?? ''] as const),
+      ),
+    ],
+  );
 
-  it('辺や対角線の上に重ならない', () => {
-    expect(figures.length).toBeGreaterThan(0);
-    for (const svg of figures) {
-      const lines = [...svg.matchAll(/<line x1="([-\d.]+)" y1="([-\d.]+)" x2="([-\d.]+)" y2="([-\d.]+)"/g)].map(
-        (m) => m.slice(1).map(Number) as [number, number, number, number],
-      );
-      for (const m of svg.matchAll(/<text x="([-\d.]+)" y="([-\d.]+)"[^>]*font-weight="700"[^>]*>([^<]+)<\/text>/g)) {
-        const [x, y] = [Number(m[1]), Number(m[2])];
-        for (const [x1, y1, x2, y2] of lines) {
-          const t = Math.max(0, Math.min(1, ((x - x1) * (x2 - x1) + (y - y1) * (y2 - y1)) / ((x2 - x1) ** 2 + (y2 - y1) ** 2)));
-          const d = Math.hypot(x - x1 - t * (x2 - x1), y - y1 - t * (y2 - y1));
-          expect(d, `ラベル ${m[3]}`).toBeGreaterThan(5);
+  it('線や円の上に重ならない', () => {
+    const bad = new Map<string, number>();
+    for (const [where, svg] of figures) {
+      const num = (re: RegExp) => [...svg.matchAll(re)].map((m) => m.slice(1).map(Number));
+      const segments = num(/<line x1="([-\d.]+)" y1="([-\d.]+)" x2="([-\d.]+)" y2="([-\d.]+)"/g);
+      // 座標平面の曲線と直線は path。折れ線に分けて調べる
+      for (const m of svg.matchAll(/<path d="(M[^"]*L[^"]*)"/g)) {
+        const pts = [...m[1]!.matchAll(/[ML]\s*([-\d.]+)[ ,]([-\d.]+)/g)].map((q) => [Number(q[1]), Number(q[2])]);
+        for (let i = 1; i < pts.length; i++) segments.push([...pts[i - 1]!, ...pts[i]!]);
+      }
+      const circles = num(/<circle cx="([-\d.]+)" cy="([-\d.]+)" r="([-\d.]+)" fill="none"/g);
+      for (const m of svg.matchAll(/<text x="([-\d.]+)" y="([-\d.]+)"([^>]*)>([A-Z])<\/text>/g)) {
+        const anchor = /text-anchor="(\w+)"/.exec(m[3]!)?.[1] ?? 'start';
+        const middle = /dominant-baseline="central"/.test(m[3]!);
+        // 文字の中心
+        const x = Number(m[1]) + (anchor === 'start' ? 4 : anchor === 'end' ? -4 : 0);
+        const y = Number(m[2]) - (middle ? 0 : 4);
+        let d = Infinity;
+        for (const [x1, y1, x2, y2] of segments as [number, number, number, number][]) {
+          const len = (x2 - x1) ** 2 + (y2 - y1) ** 2 || 1;
+          const t = Math.max(0, Math.min(1, ((x - x1) * (x2 - x1) + (y - y1) * (y2 - y1)) / len));
+          d = Math.min(d, Math.hypot(x - x1 - t * (x2 - x1), y - y1 - t * (y2 - y1)));
         }
+        for (const [cx, cy, r] of circles as [number, number, number][]) d = Math.min(d, Math.abs(Math.hypot(x - cx, y - cy) - r));
+        if (d < 5.5) bad.set(`${where} ${m[4]}`, Math.round(d * 10) / 10);
       }
     }
+    expect([...bad]).toEqual([]);
   });
 });
