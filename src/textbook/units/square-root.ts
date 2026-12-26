@@ -103,7 +103,7 @@ const unit: UnitDef = {
           prompt: `$\\sqrt{${a * a * r}} - \\frac{${b * r}}{\\sqrt{${r}}} + \\sqrt{${c * c * r}}$ を計算せよ。`,
           fields: [val('値', root(a - b + c, r))],
           hints: [`全部を $\\sqrt{${r}}$ の何倍かにそろえる。`],
-          solution: [`$${a}\\sqrt{${r}} - ${b}\\sqrt{${r}} + ${c}\\sqrt{${r}}$`, `$= ${tex(root(a - b + c, r))}$`],
+          solution: [`$${a}\\sqrt{${r}} - ${b === 1 ? '' : b}\\sqrt{${r}} + ${c}\\sqrt{${r}}$`, `$= ${tex(root(a - b + c, r))}$`],
           params: { r, m: a * a * r, t: b * r, u: c * c * r },
         };
       },
@@ -140,10 +140,10 @@ const unit: UnitDef = {
         const m = range(rng, a * a + 1, (a + 1) * (a + 1) - 1);
         const e = range(rng, 0, 5);
         return {
-          prompt: `$\\sqrt{${m}}$ の小数部分を $b$ とするとき、$b^2 + ${2 * a}b + ${e}$ の値を求めよ。`,
+          prompt: `$\\sqrt{${m}}$ の小数部分を $b$ とするとき、$b^2 + ${2 * a}b${e ? ` + ${e}` : ''}$ の値を求めよ。`,
           fields: [val('値', m - a * a + e)],
           hints: ['整数部分を求め、$b$ を引き算の形で書く。', '移項してから2乗する。'],
-          solution: [`整数部分は $${a}$、$b = \\sqrt{${m}} - ${a}$`, `$(b + ${a})^2 = ${m}$`, `$b^2 + ${2 * a}b = ${m - a * a}$`],
+          solution: [`整数部分は $${a}$、$b = \\sqrt{${m}} - ${a}$`, `$(b + ${a})^2 = ${m}$`, `$b^2 + ${2 * a}b = ${m - a * a}$`, ...(e ? [`よって求める値は $${m - a * a} + ${e} = ${m - a * a + e}$`] : [])],
           params: { m, k: 2 * a, e },
         };
       },

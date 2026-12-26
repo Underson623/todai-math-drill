@@ -41,7 +41,7 @@ export const TextbookHome: React.FC<Props> = ({ progress, onOpenUnit, onOpenPrin
       {due.length > 0 && (
         <Card className="space-y-2">
           <h2 className="text-[15px] font-bold">今日が期限の復習（{due.length}件）</h2>
-          <div className="grid gap-2 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
             {due.slice(0, 8).map((r) => (
               <button
                 key={r.key}
@@ -62,7 +62,7 @@ export const TextbookHome: React.FC<Props> = ({ progress, onOpenUnit, onOpenPrin
           <h2 className="text-[15px] font-bold">
             {phase === 'phase0' ? 'Phase 0（中学範囲）' : 'Phase 1（高校の入口）'}
           </h2>
-          <div className="grid gap-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-2 lg:grid-cols-3">
             {UNITS.filter((u) => u.phase === phase).map((u) => {
               const stat = textbook.unitStats[u.id];
               const rank = unitRank(stat);

@@ -86,7 +86,7 @@ const unit: UnitDef = {
         const src = `${paren(a)}${paren(b)}`;
         return {
           prompt: `$${kind === 0 ? sq(a) : src}$ を展開せよ。`,
-          fields: [expr('展開', `x^2+${a + b}x+${a * b}`.replace(/\+-/g, '-'), 'expanded')],
+          fields: [expr('展開', quad(1, a + b, a * b).replace(/ /g, ''), 'expanded')],
           hints: ['$x$ の係数は2数の和、定数項は2数の積。'],
           solution: [`$${quad(1, a + b, a * b)}$`],
           params: { a, b },

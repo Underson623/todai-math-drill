@@ -136,16 +136,18 @@ const AnswerSlot: React.FC<{ field: Field }> = ({ field }) => (
 const Question: React.FC<Numbered & { proofLines?: number }> = ({ item, no, proofLines }) => {
   const p = item.problem;
   return (
-    <div className="pr-question">
+    <div className={proofLines ? 'pr-question pr-proof' : 'pr-question'}>
       <div className="pr-qhead">
         <b>問{no}</b>
         <span className="pr-role">{ROLE_LABEL[roleOf(item)]}</span>
         <span className="pr-diff">{difficultyLabel(p.difficulty)}</span>
       </div>
-      <p className="pr-prompt">
-        <MathText text={p.prompt} />
-      </p>
-      {p.figure && <Figure svg={p.figure} />}
+      <div className={proofLines && p.figure ? 'pr-side' : 'pr-stack'}>
+        <p className="pr-prompt">
+          <MathText text={p.prompt} />
+        </p>
+        {p.figure && <Figure svg={p.figure} />}
+      </div>
       {proofLines ? (
         <>
           {p.fields.length > 0 && (
@@ -190,7 +192,7 @@ const Sheet: React.FC<{
     </div>
     <div className="pr-body">{children}</div>
     <div className="pr-foot">
-      <span>分数で答える（小数は使わない）</span>
+      <span>分数で答える（小数は使わない）。図は模式図</span>
       <span>{page}</span>
     </div>
   </section>
@@ -255,7 +257,7 @@ function questionPages(print: PrintRecord, unit: UnitDef): React.ReactNode[] {
       <>
         <StepBar step={3} title="演習" />
         <Pair list={applied.slice(0, 1)} />
-        {proofBlock(9)}
+        {proofBlock(8)}
       </>,
     ];
   }
@@ -290,7 +292,7 @@ const AnswerBlock: React.FC<Numbered> = ({ item, no }) => (
     <p className="pr-key">
       {item.problem.fields.map((f, i) => (
         <span key={i}>
-          <MathText text={f.label} />：<MathText text={answerText(f)} />
+          <MathText text={f.label} />{f.label.endsWith('=') ? ' ' : '：'}<MathText text={answerText(f)} />
         </span>
       ))}
     </p>

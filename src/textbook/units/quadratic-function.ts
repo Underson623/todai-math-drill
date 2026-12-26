@@ -119,7 +119,7 @@ const unit: UnitDef = {
           hints: ['$x$ の範囲は $0$ をまたぐ。', `$0$ から遠い端は $x = ${far}$。`],
           solution: [
             `$0$ をまたぐので、$y$ の${n > 0 ? '最小' : '最大'}値は $0$。`,
-            `$x = ${far}$ のとき $y = ${coef(n, d)}${coef(n, d) === '' ? '' : '\\times '}${far < 0 ? sgn(far) : far}^2 = ${tex(edge)}$。`,
+            `$x = ${far}$ のとき $y = ${coef(n, d)}${coef(n, d) === '' || coef(n, d) === '-' ? '' : '\\times '}${far < 0 ? sgn(far) : far}^2 = ${tex(edge)}$。`,
             `変域は「最小値 $\\leqq y \\leqq$ 最大値」の順に書く。`,
           ],
           params: { n, d, p, q },

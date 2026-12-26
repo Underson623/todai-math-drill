@@ -144,7 +144,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
         {/* Compact daily strip */}
         <section
           aria-label="本日の学習状況"
-          className="flex items-center justify-between px-3.5 py-2.5 rounded-[10px] bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[13px] tabular-nums"
+          className="lg:col-span-2 flex items-center justify-between px-3.5 py-2.5 rounded-[10px] bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[13px] tabular-nums"
         >
           <div className="flex items-center gap-1.5">
             <span className="text-[var(--ink-muted)]">本日</span>

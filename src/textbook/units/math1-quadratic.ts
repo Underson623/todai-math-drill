@@ -145,7 +145,7 @@ const unit: UnitDef = {
           prompt: `$y = ${quad(a, -2 * a * p, a * p * p + q)}$（$${lo} \\leqq x \\leqq ${hi}$）の最大値と最小値を求めよ。`,
           fields: [val('最大値', Math.max(...values)), val('最小値', Math.min(...values))],
           hints: ['平方完成して、軸が定義域に入るか調べる。'],
-          solution: [`$y = ${vertexForm(a, p, q)}$`, `軸は $x = ${p}$。定義域 $${lo} \\leqq x \\leqq ${hi}$ との位置を比べる。`],
+          solution: [`$y = ${vertexForm(a, p, q)}$`, `軸は $x = ${p}$。定義域 $${lo} \\leqq x \\leqq ${hi}$ との位置を比べる。`, `端と頂点（定義域内なら）の値を比べて、最大値 $${Math.max(...values)}$、最小値 $${Math.min(...values)}$`],
           params: { a, b: -2 * a * p, c: a * p * p + q, lo, hi },
         };
       },

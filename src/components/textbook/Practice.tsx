@@ -125,17 +125,30 @@ export const Practice: React.FC<Props> = ({ nextProblem, onRecord }) => {
     if (done) resultRef.current?.scrollIntoView({ block: 'nearest' });
   }, [done]);
 
+  /** Tab でボタンを選んでいる間だけ、Enter はそのボタンを押す */
+  const tabbing = useRef(false);
+  useEffect(() => {
+    const onPointer = () => {
+      tabbing.current = false;
+    };
+    window.addEventListener('pointerdown', onPointer);
+    return () => window.removeEventListener('pointerdown', onPointer);
+  }, []);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      // キーボードで選んだボタンは Enter で通常どおり押せるようにする
-      if (e.key === 'Enter' && (e.target as HTMLElement).matches?.('button:focus-visible')) return;
+      const onButton = (e.target as HTMLElement).tagName === 'BUTTON';
+      if (e.key === 'Enter' && tabbing.current && onButton) return;
       const map: Record<string, string> = { '^': '²', r: '√', R: '√', p: '±', P: '±' };
       if (e.key === 'Enter') submit();
       else if (e.key === 'Backspace') edit((v) => v.slice(0, -1));
       else if (e.key === 'Escape') edit(() => '');
       else if (e.key === 'Tab' && fields.length > 1 && !done) {
         setActive((a) => (a + (e.shiftKey ? fields.length - 1 : 1)) % fields.length);
+      } else if (e.key === 'Tab') {
+        tabbing.current = true;
+        return;
       } else if (field?.type === 'choice' && /^[1-9]$/.test(e.key)) {
         if (Number(e.key) <= field.options.length) choose(active, Number(e.key) - 1);
       } else if (/^[0-9+\-/,.:()xy±²√]$/.test(e.key) || e.key in map) edit((v) => v + (map[e.key] ?? e.key));
@@ -158,6 +171,9 @@ export const Practice: React.FC<Props> = ({ nextProblem, onRecord }) => {
             <MathText text={problem.prompt} />
           </p>
           <Figure svg={problem.figure} />
+          {problem.figure && (
+            <p className="text-[11px] text-[var(--ink-muted)]">図は模式図（長さや角度は正確とは限りません）</p>
+          )}
         </Card>
 
         <div className="space-y-2">
@@ -275,7 +291,7 @@ export const Practice: React.FC<Props> = ({ nextProblem, onRecord }) => {
               {fields.map((f, i) => (
                 <p key={i}>
                   <span className="text-[var(--ink-secondary)]">
-                    <MathText text={f.label} />：
+                    <MathText text={f.label} />{f.label.endsWith('=') ? ' ' : '：'}
                   </span>
                   <MathText text={answerText(f)} />
                 </p>

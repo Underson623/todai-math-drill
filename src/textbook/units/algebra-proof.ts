@@ -1,7 +1,7 @@
 import type { UnitDef } from '../types';
 import { choice, pick, range, val } from '../lib';
 
-const RULE = '2組の式を混同せず、宣言 → 計算 → 形づくり → 結び の順に書く';
+const RULE = '宣言 → 計算 → 形づくり → 結び の順に書く';
 const CHECK = [
   '1行目で文字が整数（自然数）であることを宣言した',
   '結論を先に書かず、左辺から計算した',
@@ -137,7 +137,7 @@ const unit: UnitDef = {
             checklist: CHECK,
           },
           hints: ['中央から同じだけ離れた2数の和は $2n$。'],
-          solution: [`$\\pm$ の定数が打ち消し合って $${k}n$ になる。`, RULE],
+          solution: [`定数の部分が打ち消し合って $${k}n$ になる。`, RULE],
           params: { k },
         };
       },
@@ -151,7 +151,7 @@ const unit: UnitDef = {
         const k = range(rng, 1, 8);
         const m = 4 * k;
         return {
-          prompt: `差が $${2 * k}$ である2つの奇数（または偶数）$x$、$x + ${2 * k}$ について、大きい方の2乗から小さい方の2乗を引いた差は $${m}$ の倍数になる。\n中央の整数を $n$ とすると2数は $n - ${k}$、$n + ${k}$。差は ア $= ${m} \\times$ イ。`,
+          prompt: `差が $${2 * k}$ である2つの整数 $x$、$x + ${2 * k}$ について、大きい方の2乗から小さい方の2乗を引いた差は $${m}$ の倍数になる。\n中央の整数を $n$ とすると2数は $n - ${k}$、$n + ${k}$。差は ア $= ${m} \\times$ イ。`,
           fields: [
             choice('ア', [`${m}n`, `${2 * k}n`, `${m}n + ${2 * k * k}`], `${m}n`),
             choice('イ', ['n', '2n', `n + ${k}`], 'n'),
@@ -182,7 +182,7 @@ const unit: UnitDef = {
         const s = range(rng, 1, d - 1);
         const rem = (r * s) % d;
         const q = (r * s - rem) / d;
-        const inside = `${d}mn + ${s}m + ${r}n${q ? ` + ${q}` : ''}`;
+        const inside = `${d}mn + ${s === 1 ? '' : s}m + ${r === 1 ? '' : r}n${q ? ` + ${q}` : ''}`;
         const opts = [...new Set([rem, (r + s) % d, (rem + 1) % d, (rem + 2) % d])].slice(0, 3).map(String).sort();
         return {
           prompt: `$${d}$ で割ると $${r}$ 余る自然数 $A$ と、$${s}$ 余る自然数 $B$ がある。積 $AB$ を $${d}$ で割った余りを求め、理由を説明する。\n$m, n$ を0以上の整数とし、$A = ${d}m + ${r}$、$B = ${d}n + ${s}$。\n$AB = ${d}(${inside}) + $ ア。よって余りは ア。`,
@@ -196,7 +196,7 @@ const unit: UnitDef = {
             ],
             checklist: ['2数を別の文字で置いた', `${d}でくくり、残りを割る数より小さくした`, 'かっこの中が整数だと述べた', '余りを答えとして明記した'],
           },
-          hints: [`定数の積 $${r * s}$ からもう一度 $${d}$ を取り出す。`],
+          hints: [r * s < d ? `$${d}$ でくくると、定数の積 $${r * s}$ だけが残る。` : `定数の積 $${r * s}$ からもう一度 $${d}$ を取り出す。`],
           solution: [`$AB = ${d}(${inside}) + ${rem}$`, RULE],
           params: { d, r, s },
         };

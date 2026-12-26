@@ -97,14 +97,17 @@ export const UnitView: React.FC<Props> = (props) => {
               <Card className="space-y-2 text-[13px]">
                 <p>{unit.summary}</p>
                 <p className="text-[var(--ink-secondary)] tabular-nums">
-                  進み具合：{unitStage(stat)}　練習 {rate(stat?.practiceCorrect ?? 0, stat?.practiceAttempts ?? 0)}
-                  　応用 {rate(stat?.appliedCorrect ?? 0, stat?.appliedAttempts ?? 0)}
+                  {[
+                    `進み具合：${unitStage(stat)}`,
+                    `練習 ${rate(stat?.practiceCorrect ?? 0, stat?.practiceAttempts ?? 0)}`,
+                    `応用 ${rate(stat?.appliedCorrect ?? 0, stat?.appliedAttempts ?? 0)}`,
+                  ].join('　')}
                 </p>
                 <button type="button" className={secondaryButton} onClick={props.onSetCurrent} disabled={props.isCurrent}>
                   {props.isCurrent ? '現在の単元（今日のプリントに使う）' : '現在の単元にする'}
                 </button>
               </Card>
-              <div className="grid gap-3 lg:grid-cols-2 lg:items-start">
+              <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:items-start">
                 {unit.lessons.map((l, i) => (
                   <Card key={i} className="space-y-3 text-[14px]">
                     <h2 className="text-[16px] font-bold">{l.title}</h2>
@@ -135,7 +138,7 @@ export const UnitView: React.FC<Props> = (props) => {
 
           {tab === 'example' && (
             <>
-              <div className="grid gap-3 lg:grid-cols-2 lg:items-start">
+              <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:items-start">
                 {unit.examples.map((ex, i) => {
                   const count = opened[i] ?? 0;
                   return (
@@ -171,7 +174,7 @@ export const UnitView: React.FC<Props> = (props) => {
           {unit.drill.length > 0 && (
             <Card className="space-y-2">
               <h2 className="text-[14px] font-bold">対応する計算ドリル</h2>
-              <div className="grid gap-2 lg:grid-cols-2">
+              <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
                 {unit.drill.map((d) => (
                   <button key={d} type="button" className={secondaryButton} onClick={() => props.onDrill(d)}>
                     {drillLabel(d)}
