@@ -182,10 +182,14 @@ const unit: UnitDef = {
       level: 'applied',
       difficulty: 2,
       make: (rng) => {
-        const m = range(rng, 1, 3);
-        const n = m + range(rng, 1, 2);
+        const a = range(rng, 1, 3);
+        const b = a + range(rng, 1, 2);
         const k = range(rng, 1, 3);
-        const whole = n * n * n * k * 3;
+        const whole = b * b * b * k * 3;
+        // 約分できるのは 2/4 だけ。全体の体積と答えは変えずに 1/2 と書く
+        const g = a === 2 && b === 4 ? 2 : 1;
+        const m = a / g;
+        const n = b / g;
         const top = (whole * m * m * m) / (n * n * n);
         return {
           prompt: `体積 $${whole}\\pi$ の円錐を、底面に平行な平面で切る。切り口は頂点から高さの $\\frac{${m}}{${n}}$ の位置にある。小さい円錐と、残った立体の体積を求めよ。（$V\\pi$ の $V$ を入力）`,

@@ -255,3 +255,17 @@ describe('証明の自己採点', () => {
     expect(items).toContain(id === 'b-even-product' ? '2n(2n+2)' : '8');
   });
 });
+
+describe('問題文の分数', () => {
+  it('数の分数は約分してから出題する', () => {
+    const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+    const bad = sources.flatMap((source) =>
+      raw(source).flatMap((p) =>
+        [...p.prompt.matchAll(/\\[dt]?frac\{(\d+)\}\{(\d+)\}/g)]
+          .filter((m) => gcd(Number(m[1]), Number(m[2])) > 1)
+          .map((m) => `${source} ${m[0]}`),
+      ),
+    );
+    expect([...new Set(bad)]).toEqual([]);
+  });
+});
