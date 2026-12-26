@@ -180,12 +180,12 @@ export const Practice: React.FC<Props> = ({ nextProblem, onRecord }) => {
     <div className={`tb-text tb-practice lg:gap-4 lg:px-4 ${expanded ? 'tb-expanded' : ''}`}>
       <div className="tb-work">
       <div ref={topRef} className="tb-problem px-4 lg:px-0 py-2 space-y-2">
-        <Card className="space-y-3">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
+        <Card className="tb-card space-y-3">
+          <div className="tb-meta flex items-center justify-between gap-2 flex-wrap">
             <span className="text-[12px] font-semibold text-[var(--ink-secondary)]">{problem.title}</span>
             <Difficulty level={problem.difficulty} />
           </div>
-          <p className="text-[16px] leading-loose">
+          <p className="tb-prompt text-[16px] leading-loose">
             <MathText text={problem.prompt} />
           </p>
           <Figure svg={problem.figure} />

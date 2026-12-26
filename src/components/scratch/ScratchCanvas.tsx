@@ -27,7 +27,7 @@ interface Props {
 
 export const ScratchCanvas: React.FC<Props> = ({ pad, onStroke, fit = false, className = '' }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const active = useRef<{ id: number; points: Stroke } | null>(null);
+  const active = useRef<{ id: number; type: string; points: Stroke } | null>(null);
   const scale = useRef(1);
   const strokes = useRef(pad.strokes);
   strokes.current = pad.strokes;
@@ -131,11 +131,17 @@ export const ScratchCanvas: React.FC<Props> = ({ pad, onStroke, fit = false, cla
   };
 
   const down = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    // 手のひらが先に触れていたら、その線を捨ててペンを採る
+    if (active.current?.type === 'touch' && e.pointerType === 'pen') {
+      active.current = null;
+      redraw();
+    }
     // 2本目の指や手のひらは無視する
-    if (active.current || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (active.current) return;
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
-    active.current = { id: e.pointerId, points: [pointAt(e.currentTarget, e.clientX, e.clientY)] };
+    active.current = { id: e.pointerId, type: e.pointerType, points: [pointAt(e.currentTarget, e.clientX, e.clientY)] };
     const ctx = prepare();
     if (ctx) paint(ctx, active.current.points);
   };

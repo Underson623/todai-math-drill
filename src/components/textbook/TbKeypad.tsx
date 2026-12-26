@@ -53,13 +53,13 @@ export const TbKeypad: React.FC<Props> = (p) => {
         type="button"
         onClick={p.onSubmit}
         disabled={!p.canSubmit}
-        className={`${BASE} !text-[14px] gap-1 ${
+        className={`${BASE} !text-[14px] gap-1 whitespace-nowrap ${
           p.canSubmit
             ? 'bg-[var(--accent)] text-[var(--on-accent)]'
             : 'bg-[var(--bg-key-alt)] text-[var(--ink-muted)]'
         }`}
       >
-        <CornerDownLeft className="w-4 h-4" aria-hidden="true" />
+        <CornerDownLeft className="tb-submit-icon w-4 h-4 shrink-0" aria-hidden="true" />
         {p.submitLabel}
       </button>
     </div>

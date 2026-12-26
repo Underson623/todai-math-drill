@@ -274,3 +274,43 @@
     flex-basis: 150px;
   }
 }
+
+/* 低い画面では、計算欄とキーを削らず、問題の枠の余白を詰める */
+@media (max-height: 700px) {
+  .tb-nav {
+    padding-block: 2px;
+  }
+
+  .tb-problem {
+    padding-block: 4px;
+  }
+
+  .tb-card {
+    padding: 6px 10px;
+  }
+
+  .tb-card > :not(:last-child) {
+    margin-block: 0 2px;
+  }
+
+  .tb-meta {
+    flex-wrap: nowrap;
+  }
+
+  .tb-meta > :first-child {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tb-prompt {
+    line-height: 1.6;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 540px) {
+  .tb-submit-icon {
+    display: none;
+  }
+}

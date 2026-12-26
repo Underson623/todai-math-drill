@@ -70,7 +70,7 @@ export const UnitView: React.FC<Props> = (props) => {
       className={`tb-text flex flex-col text-[var(--ink)] ${solving ? 'h-[100dvh] overflow-hidden' : 'min-h-[100dvh]'}`}
     >
       <Header title={unit.title} onBack={props.onBack} />
-      <nav className="shrink-0 grid grid-cols-4 gap-1 px-4 py-2" aria-label="単元の内容">
+      <nav className="tb-nav shrink-0 grid grid-cols-4 gap-1 px-4 py-2" aria-label="単元の内容">
         {TABS.map(([id, label]) => (
           <button
             key={id}
