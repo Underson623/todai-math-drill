@@ -143,8 +143,8 @@ const unit: UnitDef = {
             : `弧 $AB$ に対する円周角が $∠APB = ${half}^\\circ$ のとき、中心角 $∠AOB$ は何度か。`,
           figure: centralFigure(arc),
           fields: [val(forward ? '∠APB' : '∠AOB', forward ? half : arc, '°')],
-          hints: ['円周角は中心角の半分。'],
-          solution: [forward ? `$${arc}^\\circ \\times \\frac{1}{2} = ${half}^\\circ$` : `$${half}^\\circ \\times 2 = ${arc}^\\circ$`],
+          hints: ['円周角は中心角の半分。', 'どちらの角が中心にあるかを図で確かめる。中心角の方が大きい。'],
+          solution: [forward ? '円周角は中心角の半分。' : '中心角は円周角の2倍。', forward ? `$${arc}^\\circ \\times \\frac{1}{2} = ${half}^\\circ$` : `$${half}^\\circ \\times 2 = ${arc}^\\circ$`],
           params: { shown: forward ? arc : half, forward: forward ? 1 : 0 },
         };
       },
@@ -161,7 +161,7 @@ const unit: UnitDef = {
           prompt: `$AB$ を直径とする円の周上に点 $C$ がある。$∠ABC = ${t}^\\circ$ のとき、$∠BAC$ は何度か。`,
           figure: diameterFigure(180 - 2 * t),
           fields: [val('∠BAC', 90 - t, '°')],
-          hints: ['直径に対する円周角は $90^\\circ$。'],
+          hints: ['直径に対する円周角は $90^\\circ$。', '三角形の内角の和 $180^\\circ$ から、残りの角を引き算で出す。'],
           solution: [`$∠ACB = 90^\\circ$`, `$∠BAC = 90^\\circ - ${t}^\\circ = ${90 - t}^\\circ$`],
           params: { b: t },
         };
@@ -225,7 +225,7 @@ const unit: UnitDef = {
           figure: chordFigure(a, b, c, d),
           ...chordProof(),
           hints: ['$∠PAD$ は弧 $CD$ を見込んでいる。', '弧 $CD$ を見込むもう1つの角は、頂点が $B$。'],
-          solution: ['①は弧 $CD$ に対する円周角、②は対頂角。2組の角がそれぞれ等しい。'],
+          solution: ['① $∠PAD = ∠PBC$（弧 $CD$ に対する円周角）', '② $∠APD = ∠BPC$（対頂角）', '①、②より、2組の角がそれぞれ等しいので $△PAD$ ∽ $△PBC$。'],
           params: { a, b, c, d },
         };
       },
@@ -264,8 +264,8 @@ const unit: UnitDef = {
       prompt: '弧 $AB$ に対する中心角が $124^\\circ$ のとき、同じ弧に対する円周角は何度か。',
       figure: centralFigure(124),
       fields: [val('円周角', 62, '°')],
-      hints: ['半分にする。'],
-      solution: ['$124^\\circ \\div 2 = 62^\\circ$'],
+      hints: ['半分にする。', '円周角の定理：同じ弧なら、円周角は中心角の $\\frac{1}{2}$ 倍。'],
+      solution: ['円周角は、同じ弧に対する中心角の半分。', '$124^\\circ \\times \\frac{1}{2} = 62^\\circ$'],
       params: {},
     },
     {
@@ -288,8 +288,8 @@ const unit: UnitDef = {
         ],
         checklist: ['二等分線から角の等しさを書いた', '円周角の弧を正しく書いた', '頂点の対応順が合っている', '相似条件を定型文で書いた'],
       },
-      hints: ['$∠ADB$ と同じ弧 $AB$ を見込む角は、頂点が $C$。'],
-      solution: ['二等分線で1組、円周角で1組。'],
+      hints: ['$∠ADB$ と同じ弧 $AB$ を見込む角は、頂点が $C$。', '$AD$ は $∠BAC$ の二等分線なので、等しい角の組がまず1つできる。'],
+      solution: ['① $∠BAD = ∠EAC$（$AD$ は $∠BAC$ の二等分線）', '② $∠ADB = ∠ACE$（弧 $AB$ に対する円周角）', '①、②より、2組の角がそれぞれ等しいので $△ABD$ ∽ $△AEC$。'],
       params: {},
     },
     {

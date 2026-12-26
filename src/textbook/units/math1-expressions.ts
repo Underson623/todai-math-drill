@@ -77,8 +77,12 @@ const unit: UnitDef = {
         return {
           prompt: `$${quad(a * c, a * d + b * c, b * d)}$ を因数分解せよ。`,
           fields: [expr('因数分解', `${lin(a, b)}${lin(c, d)}`, 'factored', 2)],
-          hints: [`$x^2$ の係数 $${a * c}$ と定数項 $${b * d}$ の分け方を試す。`],
-          solution: [`$${shown(a, b)}${shown(c, d)}$`],
+          hints: [`$x^2$ の係数 $${a * c}$ と定数項 $${b * d}$ の分け方を試す。`, '斜めにかけた2つの積の和が、$x$ の係数になる組を選ぶ。'],
+          solution: [
+            `$x^2$ の係数は $${a} \\times ${c}$、定数項は $${b < 0 ? `(${b})` : b} \\times ${d < 0 ? `(${d})` : d}$ に分ける。`,
+            `たすきの和は $${a} \\times ${d < 0 ? `(${d})` : d} + ${b < 0 ? `(${b})` : b} \\times ${c} = ${a * d + b * c}$ で、$x$ の係数に一致する。`,
+            `$${shown(a, b)}${shown(c, d)}$`,
+          ],
           params: { a: a * c, b: a * d + b * c, c: b * d },
         };
       },
@@ -97,8 +101,8 @@ const unit: UnitDef = {
         return {
           prompt: `不等式 $${a === 1 ? '' : a === -1 ? '-' : a}x ${term(b, '')} > ${c}$ を解け。`,
           fields: [choice('向き', ['x > □', 'x < □'], greater ? 'x > □' : 'x < □'), val('□', x)],
-          hints: ['負の数で割ると不等号の向きが逆になる。'],
-          solution: [`$${a}x > ${c - b}$`, `$x ${greater ? '>' : '<'} ${x}$`],
+          hints: ['負の数で割ると不等号の向きが逆になる。', '定数を右辺に移項してから、$x$ の係数で両辺を割る。'],
+          solution: [`定数を移項して $${a === 1 ? '' : a === -1 ? '-' : a}x > ${c - b}$`, a < 0 ? `負の数 $${a}$ で割るので向きが逆になり $x < ${x}$` : `$x > ${x}$`],
           params: { a, b, c },
         };
       },
@@ -114,7 +118,7 @@ const unit: UnitDef = {
         return {
           prompt: `$|x ${term(-a, '')}| = ${b}$ を解け。`,
           fields: [set('x =', [a - b, a + b])],
-          hints: [`数直線で $${a}$ から距離が $${b}$ の点。`],
+          hints: [`数直線で $${a}$ から距離が $${b}$ の点。`, '解は2つ。中身が正の値の場合と負の値の場合。'],
           solution: [`$x ${term(-a, '')} = \\pm ${b}$`, `$x = ${a - b}, ${a + b}$`],
           params: { a, b },
         };
@@ -133,7 +137,7 @@ const unit: UnitDef = {
         return {
           prompt: `$x = ${rt(p)} + ${rt(q)}$、$y = ${rt(p)} - ${rt(q)}$ のとき、$${cube ? 'x^3 + y^3' : 'x^2 + y^2'}$ の値を求めよ。`,
           fields: [val('値', value)],
-          hints: ['$x+y$ と $xy$ を先に求める。'],
+          hints: ['$x+y$ と $xy$ を先に求める。', '$x^2 + y^2$ や $x^3 + y^3$ を、$x+y$ と $xy$ だけの式に直す。'],
           solution: [`$x + y = 2${rt(p)}$、$xy = ${p - q}$`, cube ? '$(x+y)^3 - 3xy(x+y)$ に代入する。' : '$(x+y)^2 - 2xy$ に代入する。'],
           params: { p, q, cube: cube ? 1 : 0 },
         };
@@ -155,7 +159,7 @@ const unit: UnitDef = {
         return {
           prompt: `不等式 $|${k}x ${term(-center, '')}| < ${m}$ を満たす整数 $x$ は何個あるか。`,
           fields: [val('個数', count, '個')],
-          hints: ['絶対値をはずして $-c < \\ldots < c$ の形にする。'],
+          hints: ['絶対値をはずして $-c < \\ldots < c$ の形にする。', '$x$ について解いたら、端の値を含むかどうかを確かめて数える。'],
           solution: [`$${center - m} < ${k}x < ${center + m}$`, `整数は $${count}$ 個。`],
           params: { k, center, m },
         };
@@ -212,8 +216,12 @@ const unit: UnitDef = {
         return {
           prompt: `$${poly}$ を因数分解せよ。`,
           fields: [expr('因数分解', `(x+y${a < 0 ? '-' : '+'}${Math.abs(a)})(x+2y${b < 0 ? '-' : '+'}${Math.abs(b)})`, 'factored', 2)],
-          hints: ['$x$ について整理してから、たすきがけ。'],
-          solution: [`$(x + y ${term(a, '')})(x + 2y ${term(b, '')})$`],
+          hints: ['$x$ について整理してから、たすきがけ。', '$y$ だけの部分を先に因数分解すると、組み合わせが見える。'],
+          solution: [
+            `$x$ について整理すると、定数の部分は $(y ${term(a, '')})(2y ${term(b, '')})$。`,
+            `$y ${term(a, '')}$ と $2y ${term(b, '')}$ の和が $x$ の係数になる。`,
+            `$(x + y ${term(a, '')})(x + 2y ${term(b, '')})$`,
+          ],
           params: { xl: a + b, yl: 2 * a + b, c: a * b },
         };
       },
@@ -227,8 +235,8 @@ const unit: UnitDef = {
       difficulty: 2,
       prompt: '$(x + y + 2)^2$ を展開せよ。',
       fields: [expr('展開', 'x^2+y^2+2xy+4x+4y+4', 'expanded')],
-      hints: ['$A = x + y$ と置く。'],
-      solution: ['$x^2 + y^2 + 4 + 2xy + 4y + 4x$'],
+      hints: ['$A = x + y$ と置く。', '$(A+2)^2$ を展開してから $A$ を戻す。'],
+      solution: ['$A = x + y$ と置くと $(A + 2)^2 = A^2 + 4A + 4$', '$A$ を戻して $x^2 + 2xy + y^2 + 4x + 4y + 4$'],
       params: {},
     },
     {
@@ -238,7 +246,7 @@ const unit: UnitDef = {
       difficulty: 3,
       prompt: '$x + \\frac{1}{x} = 4$ のとき、$x^2 + \\frac{1}{x^2}$ と $x^3 + \\frac{1}{x^3}$ の値を求めよ。',
       fields: [val('2乗の和', 14), val('3乗の和', 52)],
-      hints: ['$x \\times \\frac{1}{x} = 1$。'],
+      hints: ['$x \\times \\frac{1}{x} = 1$。', '和を2乗・3乗して展開すると、余分な項は $x \\times \\frac{1}{x}$ で数になる。'],
       solution: ['$4^2 - 2 = 14$', '$4^3 - 3 \\times 4 = 52$'],
       params: {},
     },
@@ -249,7 +257,7 @@ const unit: UnitDef = {
       difficulty: 2,
       prompt: '連立不等式 $2x - 3 < 5$、$3x + 4 \\geqq -2$ を解け。',
       fields: [val('下の端（以上）', -2), val('上の端（未満）', 4)],
-      hints: ['それぞれ解いて共通の範囲をとる。'],
+      hints: ['それぞれ解いて共通の範囲をとる。', '数直線に2つの範囲をかいて、重なる部分を読む。'],
       solution: ['$x < 4$ と $x \\geqq -2$', '$-2 \\leqq x < 4$'],
       params: {},
     },
@@ -260,7 +268,7 @@ const unit: UnitDef = {
       difficulty: 3,
       prompt: '$\\frac{2}{\\sqrt{3} - 1}$ の整数部分を $a$、小数部分を $b$ とするとき、$a$ と $b$ を求めよ。',
       fields: [val('a =', 2), val('b =', surd(-1, 1, 3))],
-      hints: ['分母を有理化する。'],
+      hints: ['分母を有理化する。', '有理化した値が、どの整数とどの整数の間かを調べる。'],
       solution: ['$\\frac{2(\\sqrt{3}+1)}{2} = \\sqrt{3} + 1$', '$a = 2$、$b = \\sqrt{3} - 1$'],
       params: {},
     },

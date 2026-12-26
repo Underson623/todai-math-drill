@@ -81,7 +81,7 @@ const unit: UnitDef = {
         return {
           prompt: `$\\sqrt{${k * k * r}}$ を $a\\sqrt{b}$ の形にせよ。`,
           fields: [val('値', root(k, r))],
-          hints: ['平方数 $4, 9, 16, 25$ などで割れるか調べる。'],
+          hints: ['平方数 $4, 9, 16, 25$ などで割れるか調べる。', '平方数が見つかったら $\\sqrt{a^2 b} = a\\sqrt{b}$ で外に出す。残りにまだ平方数がないか確かめる。'],
           solution: [`$${k * k * r} = ${k}^2 \\times ${r}$`, `$${tex(root(k, r))}$`],
           params: { m: k * k * r },
         };
@@ -102,7 +102,7 @@ const unit: UnitDef = {
         return {
           prompt: `$\\sqrt{${a * a * r}} - \\frac{${b * r}}{\\sqrt{${r}}} + \\sqrt{${c * c * r}}$ を計算せよ。`,
           fields: [val('値', root(a - b + c, r))],
-          hints: [`全部を $\\sqrt{${r}}$ の何倍かにそろえる。`],
+          hints: [`全部を $\\sqrt{${r}}$ の何倍かにそろえる。`, '分母に根号がある項は、先に有理化してから足し引きする。'],
           solution: [`$${a}\\sqrt{${r}} - ${b === 1 ? '' : b}\\sqrt{${r}} + ${c}\\sqrt{${r}}$`, `$= ${tex(root(a - b + c, r))}$`],
           params: { r, m: a * a * r, t: b * r, u: c * c * r },
         };
@@ -123,7 +123,7 @@ const unit: UnitDef = {
         return {
           prompt: `$(\\sqrt{${r}} + ${a})(\\sqrt{${r}} ${bt})$ を計算せよ。`,
           fields: [val('値', answer)],
-          hints: ['乗法公式を使う。$(\\sqrt{a})^2 = a$。'],
+          hints: ['乗法公式を使う。$(\\sqrt{a})^2 = a$。', '$(x+a)(x+b)$ の形。根号の項どうし、整数の項どうしをまとめる。'],
           solution: [`$${r} + (${a} ${bt})\\sqrt{${r}} + ${a} \\times (${b})$`, `$= ${tex(answer)}$`],
           params: { r, a, b },
         };
@@ -179,10 +179,10 @@ const unit: UnitDef = {
         return {
           prompt: `$x = ${rt(p)} + ${rt(q)}$、$y = ${rt(p)} - ${rt(q)}$ のとき、$${diff ? 'x^2 - y^2' : 'x^2 + xy + y^2'}$ の値を求めよ。`,
           fields: [val('値', value)],
-          hints: [diff ? '$(x+y)(x-y)$ にする。' : '$x + y$ と $xy$ を先に求め、$(x+y)^2 - xy$ にする。'],
+          hints: [diff ? '$(x+y)(x-y)$ にする。' : '$x + y$ と $xy$ を先に求め、$(x+y)^2 - xy$ にする。', '$x$ と $y$ は根号の前の符号だけが違う。和・差・積が簡単になる。'],
           solution: diff
-            ? [`$x + y = 2${rt(p)}$、$x - y = 2 \\times ${rt(q)}$`, '2つをかける。']
-            : [`$x + y = 2${rt(p)}$、$xy = ${p - q}$`, `$(x+y)^2 - xy = ${4 * p} - ${p - q}$`],
+            ? [`$x + y = 2${rt(p)}$、$x - y = 2 \\times ${rt(q)}$`, `$x^2 - y^2 = (x+y)(x-y) = 4\\sqrt{${p * q}}$`]
+            : [`$x + y = 2${rt(p)}$、$xy = ${p - q}$`, `$(x+y)^2 - xy = ${4 * p} - ${p - q} = ${3 * p + q}$`],
           params: { p, q, diff: diff ? 1 : 0 },
         };
       },
@@ -196,7 +196,7 @@ const unit: UnitDef = {
       difficulty: 1,
       prompt: '$\\frac{6}{\\sqrt{12}}$ の分母を有理化して簡単にせよ。',
       fields: [val('値', root(1, 3))],
-      hints: ['先に $\\sqrt{12} = 2\\sqrt{3}$ にする。'],
+      hints: ['先に $\\sqrt{12} = 2\\sqrt{3}$ にする。', '分母と分子に $\\sqrt{3}$ をかける。'],
       solution: ['$\\frac{6}{2\\sqrt{3}} = \\frac{3}{\\sqrt{3}}$', '$= \\sqrt{3}$'],
       params: {},
     },
@@ -207,7 +207,7 @@ const unit: UnitDef = {
       difficulty: 2,
       prompt: '$\\sqrt{10}$ の整数部分を $a$、小数部分を $b$ とするとき、$a^2 + b(b + 6)$ の値を求めよ。',
       fields: [val('値', 10)],
-      hints: ['$(b+3)^2 = 10$ を使う。'],
+      hints: ['$(b+3)^2 = 10$ を使う。', '$3^2 < 10 < 4^2$ から $a$ が決まり、$b = \\sqrt{10} - a$。'],
       solution: ['$a = 3$、$b = \\sqrt{10} - 3$', '$b^2 + 6b = 1$ なので $9 + 1 = 10$'],
       params: {},
     },
@@ -218,7 +218,7 @@ const unit: UnitDef = {
       difficulty: 3,
       prompt: '$4 < \\sqrt{3n} < 6$ を満たす自然数 $n$ は何個あるか。',
       fields: [val('個数', 6, '個')],
-      hints: ['すべて正なので2乗しても大小は変わらない。'],
+      hints: ['すべて正なので2乗しても大小は変わらない。', '$16 < 3n < 36$ を満たす自然数 $n$ を数える。端は含まない。'],
       solution: ['$16 < 3n < 36$', '$n = 6, 7, 8, 9, 10, 11$ の $6$ 個'],
       params: {},
     },
@@ -229,7 +229,7 @@ const unit: UnitDef = {
       difficulty: 3,
       prompt: '$x = \\sqrt{5} - 2$ のとき、$x^2 + 4x + 7$ の値を求めよ。',
       fields: [val('値', 8)],
-      hints: ['$x + 2 = \\sqrt{5}$ と移項して2乗する。'],
+      hints: ['$x + 2 = \\sqrt{5}$ と移項して2乗する。', '$x^2 + 4x$ の値が分かれば、そのまま代入できる。'],
       solution: ['$(x+2)^2 = 5$ より $x^2 + 4x = 1$', '$1 + 7 = 8$'],
       params: {},
     },
@@ -240,7 +240,7 @@ const unit: UnitDef = {
       difficulty: 2,
       prompt: '$\\frac{3}{\\sqrt{2}} - \\sqrt{2}$ を計算せよ。',
       fields: [val('値', surd(0, 1, 2, 2))],
-      hints: ['分母をそろえる。'],
+      hints: ['分母をそろえる。', '$\\frac{3}{\\sqrt{2}}$ を有理化して、$\\sqrt{2}$ の何倍かにそろえる。'],
       solution: ['$\\frac{3\\sqrt{2}}{2} - \\frac{2\\sqrt{2}}{2}$', '$= \\frac{\\sqrt{2}}{2}$'],
       params: {},
     },

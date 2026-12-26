@@ -87,8 +87,8 @@ const unit: UnitDef = {
         return {
           prompt: `$${kind === 0 ? sq(a) : src}$ を展開せよ。`,
           fields: [expr('展開', quad(1, a + b, a * b).replace(/ /g, ''), 'expanded')],
-          hints: ['$x$ の係数は2数の和、定数項は2数の積。'],
-          solution: [`$${quad(1, a + b, a * b)}$`],
+          hints: ['$x$ の係数は2数の和、定数項は2数の積。', '$(x + a)(x + b) = x^2 + (a + b)x + ab$ に当てはめる。'],
+          solution: [`和は $${a + b}$、積は $${a * b}$。`, `$${quad(1, a + b, a * b)}$`],
           params: { a, b },
         };
       },
@@ -106,8 +106,8 @@ const unit: UnitDef = {
         return {
           prompt: `$${quad(1, a + b, a * b)}$ を因数分解せよ。`,
           fields: [expr('因数分解', `${lin(a)}${lin(b)}`, 'factored', 2)],
-          hints: [`かけて $${a * b}$、足して $${a + b}$ になる2数。`],
-          solution: [`$${paren(a)}${paren(b)}$`],
+          hints: [`かけて $${a * b}$、足して $${a + b}$ になる2数。`, 'まず「かけて定数項」になる組を並べ、和が合うものを選ぶ。符号に注意。'],
+          solution: [`かけて $${a * b}$、足して $${a + b}$ になる2数は $${a}$ と $${b}$。`, `$${paren(a)}${paren(b)}$`],
           params: { b: a + b, c: a * b },
         };
       },
@@ -125,7 +125,7 @@ const unit: UnitDef = {
         return {
           prompt: `$${quad(k, k * (a + b), k * a * b)}$ を因数分解せよ。`,
           fields: [expr('因数分解', `${k}${lin(a)}${lin(b)}`, 'factored', 2)],
-          hints: [`まず $${k}$ でくくる。`],
+          hints: [`まず $${k}$ でくくる。`, 'くくったあとのかっこの中を、和と積に注目してさらに分解する。'],
           solution: [`$${k}(${quad(1, a + b, a * b)})$`, `$= ${k}${paren(a)}${paren(b)}$`],
           params: { a: k, b: k * (a + b), c: k * a * b },
         };
@@ -145,8 +145,11 @@ const unit: UnitDef = {
         return {
           prompt: `$x + y = ${s}$、$xy = ${pr}$ のとき、$${useDiff ? '(x-y)^2' : 'x^2 + y^2'}$ の値を求めよ。`,
           fields: [val('値', value)],
-          hints: ['$(x+y)^2$ を展開した式を使う。'],
-          solution: [`$(x+y)^2 ${useDiff ? '- 4xy' : '- 2xy'}$ に代入する。`, `値は $${value}$`],
+          hints: ['$(x+y)^2$ を展開した式を使う。', '$x + y$ と $xy$ の値だけで表せる形に直す。$x, y$ そのものは求めなくてよい。'],
+          solution: [
+            useDiff ? '$(x-y)^2 = (x+y)^2 - 4xy$' : '$x^2 + y^2 = (x+y)^2 - 2xy$',
+            `$= ${s < 0 ? `(${s})` : s}^2 - ${useDiff ? 4 : 2} \\times ${pr < 0 ? `(${pr})` : pr} = ${value}$`,
+          ],
           params: { s, pr, diff: useDiff ? 1 : 0 },
         };
       },
@@ -161,7 +164,7 @@ const unit: UnitDef = {
         return {
           prompt: `$(x + y ${term(k, '')})(x - y ${term(k, '')})$ を展開せよ。`,
           fields: [expr('展開', `x^2${2 * k < 0 ? '-' : '+'}${Math.abs(2 * k)}x-y^2+${k * k}`, 'expanded')],
-          hints: [`$A = x ${term(k, '')}$ と置く。`],
+          hints: [`$A = x ${term(k, '')}$ と置く。`, '$(A + y)(A - y) = A^2 - y^2$。最後に $A$ を元に戻す。'],
           solution: [`$(A + y)(A - y) = A^2 - y^2$`, `$= ${quad(1, 2 * k, k * k)} - y^2$`],
           params: { k },
         };
@@ -179,7 +182,7 @@ const unit: UnitDef = {
         return {
           prompt: `$${shown}$ を因数分解せよ。`,
           fields: [expr('因数分解', `${lin(b)}${lin(a, 'y')}`, 'factored', 2)],
-          hints: ['$x$ を含む2項と、残りの2項に分ける。'],
+          hints: ['$x$ を含む2項と、残りの2項に分ける。', '前後それぞれで共通因数をくくると、同じかっこが現れる。'],
           solution: [`$x${paren(a, 'y')} ${term(b, '')}${paren(a, 'y')}$`, `$= ${paren(b)}${paren(a, 'y')}$`],
           params: { a, b },
         };
@@ -197,7 +200,7 @@ const unit: UnitDef = {
         return {
           prompt: `$x^2 ${term(2 * a, 'x')} + ${a * a} - ${c === 1 ? '' : c * c}y^2$ を因数分解せよ。`,
           fields: [expr('因数分解', `(x+${cy}${a < 0 ? '-' : '+'}${Math.abs(a)})(x-${cy}${a < 0 ? '-' : '+'}${Math.abs(a)})`, 'factored', 2)],
-          hints: ['前の3項が平方になる。'],
+          hints: ['前の3項が平方になる。', '$A^2 - B^2 = (A + B)(A - B)$ の形にする。'],
           solution: [`$${sq(a)} - (${cy})^2$`, `$= (x + ${cy} ${term(a, '')})(x - ${cy} ${term(a, '')})$`],
           params: { a, c },
         };
@@ -212,7 +215,7 @@ const unit: UnitDef = {
       difficulty: 2,
       prompt: '$(x+4)^2 - (x+2)(x-2)$ を計算せよ。',
       fields: [expr('計算', '8x+20', 'expanded')],
-      hints: ['後ろの展開はかっこをつけて引く。'],
+      hints: ['後ろの展開はかっこをつけて引く。', '$(x+2)(x-2) = x^2 - 4$。引くと定数の符号が変わる。'],
       solution: ['$x^2 + 8x + 16 - (x^2 - 4)$', '$= 8x + 20$'],
       params: {},
     },
@@ -223,7 +226,7 @@ const unit: UnitDef = {
       difficulty: 2,
       prompt: '$103^2 - 97^2$ を、因数分解を使って計算せよ。',
       fields: [val('値', 1200)],
-      hints: ['和と差の積にする。'],
+      hints: ['和と差の積にする。', '$a^2 - b^2 = (a+b)(a-b)$ に $a = 103$、$b = 97$ を当てはめる。'],
       solution: ['$(103 + 97)(103 - 97)$', '$= 200 \\times 6 = 1200$'],
       params: {},
     },
@@ -234,7 +237,7 @@ const unit: UnitDef = {
       difficulty: 2,
       prompt: '$x = 58$、$y = 42$ のとき、$x^2 + 2xy + y^2$ の値を求めよ。',
       fields: [val('値', 10000)],
-      hints: ['先に因数分解する。'],
+      hints: ['先に因数分解する。', '$(x+y)^2$ になる。先に $x + y$ を計算する。'],
       solution: ['$(x+y)^2 = 100^2$', '$= 10000$'],
       params: {},
     },
@@ -245,7 +248,7 @@ const unit: UnitDef = {
       difficulty: 3,
       prompt: '$(x+3)^2 - 5(x+3) - 14$ を因数分解せよ。',
       fields: [expr('因数分解', '(x-4)(x+5)', 'factored', 2)],
-      hints: ['$A = x + 3$ と置く。'],
+      hints: ['$A = x + 3$ と置く。', '$A^2 - 5A - 14$ を分解してから、$A = x + 3$ を戻して整理する。'],
       solution: ['$A^2 - 5A - 14 = (A-7)(A+2)$', '$= (x-4)(x+5)$'],
       params: {},
     },

@@ -97,7 +97,7 @@ const unit: UnitDef = {
         return {
           prompt: `$${quad(1, b, c)} = 0$ を解け。`,
           fields: [set('x =', [r, s])],
-          hints: [`かけて $${c}$、足して $${b}$ になる2数を探す。`],
+          hints: [`かけて $${c}$、足して $${b}$ になる2数を探す。`, '因数分解したら「どちらかの因数が $0$」として2つの解を出す。'],
           solution: [`$${paren(-r)}${paren(-s)} = 0$`, `$x = ${r}, ${s}$`],
           params: { b, c },
         };
@@ -118,7 +118,7 @@ const unit: UnitDef = {
         return {
           prompt: `$${m === 1 ? '' : m}${sq} = ${m * k}$ を解け。`,
           fields: [set('x =', answers)],
-          hints: [m === 1 ? '展開せず、2乗をはずす。' : `まず両辺を $${m}$ で割る。`],
+          hints: [m === 1 ? '展開せず、2乗をはずす。' : `まず両辺を $${m}$ で割る。`, '$X^2 = k$ なら $X = \\pm \\sqrt{k}$。負の方の解を忘れない。'],
           solution: [`$${sq} = ${k}$`, `$x = ${texSet(answers)}$`],
           params: { a, m, rhs: m * k },
         };
@@ -144,7 +144,7 @@ const unit: UnitDef = {
         return {
           prompt: `$${quad(a, b, c)} = 0$ を解け。`,
           fields: [set('x =', answers)],
-          hints: ['左辺は整数の範囲で因数分解できない。解の公式か平方完成を使う。'],
+          hints: ['左辺は整数の範囲で因数分解できない。解の公式か平方完成を使う。', '$x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}$。$a, b, c$ の符号ごと代入する。'],
           solution: [
             `$a = ${a},\\ b = ${b},\\ c = ${c}$`,
             `$b^2 - 4ac = ${disc}$`,
@@ -166,7 +166,7 @@ const unit: UnitDef = {
         return {
           prompt: `2次方程式 $x^2 + ax + b = 0$ の解が $x = ${r}, ${s}$ であるとき、定数 $a, b$ を求めよ。`,
           fields: [val('a =', -(r + s)), val('b =', r * s)],
-          hints: ['解がわかれば、左辺を因数分解した形で書ける。'],
+          hints: ['解がわかれば、左辺を因数分解した形で書ける。', '解が $r, s$ の方程式は $(x - r)(x - s) = 0$。展開して係数を比べる。'],
           solution: [`$(x + ${-r})(x - ${s}) = 0$ を展開して係数を比べる。`, `$a = ${-(r + s)},\\ b = ${r * s}$`],
           params: { r, s },
         };
@@ -231,7 +231,7 @@ const unit: UnitDef = {
       difficulty: 1,
       prompt: '$4x^2 = 12x$ を解け。',
       fields: [set('x =', [0, 3])],
-      hints: ['$x$ で割らない。移項して $x$ でくくる。'],
+      hints: ['$x$ で割らない。移項して $x$ でくくる。', '$4x^2 - 12x = 0$ を $4x$ でくくる。解は2つある。'],
       solution: ['$4x^2 - 12x = 0$', '$4x(x-3) = 0$ より $x = 0, 3$'],
       params: {},
     },
@@ -242,7 +242,7 @@ const unit: UnitDef = {
       difficulty: 2,
       prompt: '$x^2 - 8x + 10 = 0$ を解け。',
       fields: [set('x =', [surd(4, 1, 6), surd(4, -1, 6)])],
-      hints: ['$x^2 - 8x + 16$ の形を作る。'],
+      hints: ['$x^2 - 8x + 16$ の形を作る。', '$(x-4)^2 = 6$ の形にしてから平方根をとる。'],
       solution: ['$(x-4)^2 = 6$', '$x = 4 \\pm \\sqrt{6}$'],
       params: {},
     },
@@ -253,7 +253,7 @@ const unit: UnitDef = {
       difficulty: 2,
       prompt: '$x$ の2次方程式 $x^2 + ax - 12 = 0$ の解の1つが $x = 2$ である。$a$ の値と、もう1つの解を求めよ。',
       fields: [val('a =', 4), val('もう1つの解', -6)],
-      hints: ['$x = 2$ を代入すると $a$ が決まる。'],
+      hints: ['$x = 2$ を代入すると $a$ が決まる。', '$a$ を入れた方程式を因数分解すると、もう1つの解が出る。'],
       solution: ['$4 + 2a - 12 = 0$ より $a = 4$', '$x^2 + 4x - 12 = (x-2)(x+6) = 0$ より、もう1つは $x = -6$'],
       params: {},
     },
@@ -264,7 +264,7 @@ const unit: UnitDef = {
       difficulty: 2,
       prompt: '連続する2つの自然数があり、それぞれの2乗の和は $145$ である。小さい方の数を求めよ。',
       fields: [val('小さい方', 8)],
-      hints: ['小さい方を $n$ とすると大きい方は $n + 1$。'],
+      hints: ['小さい方を $n$ とすると大きい方は $n + 1$。', '$n^2 + (n+1)^2 = 145$ を整理する。$n$ は自然数。'],
       solution: ['$n^2 + (n+1)^2 = 145$', '$n^2 + n - 72 = 0$', '$(n+9)(n-8) = 0$。自然数なので $n = 8$'],
       params: {},
     },
@@ -289,7 +289,7 @@ const unit: UnitDef = {
       difficulty: 3,
       prompt: '2次方程式 $x^2 - 6x + k = 0$ の解がただ1つになるような定数 $k$ の値を求め、そのときの解を答えよ。',
       fields: [val('k =', 9), val('解 x =', 3)],
-      hints: ['左辺が $(x - p)^2$ の形になる。'],
+      hints: ['左辺が $(x - p)^2$ の形になる。', '$(x-3)^2 = x^2 - 6x + 9$ と定数項を比べる。'],
       solution: ['$x$ の係数の半分の2乗が定数項なら平方になる。', '$k = 9$、$(x-3)^2 = 0$ より $x = 3$'],
       params: {},
     },

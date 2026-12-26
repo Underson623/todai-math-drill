@@ -103,7 +103,7 @@ const unit: UnitDef = {
           prompt: `$DE ∥ BC$、$AD = ${ad}$、$DB = ${db}$、$BC = ${bc}$ のとき、$DE$ の長さを求めよ。`,
           figure: pyramid(ad / (ad + db)),
           fields: [val('DE', ad * t)],
-          hints: ['$AD : AB = DE : BC$。$AB$ は $AD + DB$。'],
+          hints: ['$AD : AB = DE : BC$。$AB$ は $AD + DB$。', '対応する辺は $AD$ と $AB$。$AD : DB$ の比をそのまま使わない。'],
           solution: [`$${ad} : ${ad + db} = DE : ${bc}$`, `$DE = ${ad * t}$`],
           params: { ad, db, bc },
         };
@@ -124,7 +124,7 @@ const unit: UnitDef = {
           prompt: `$AB ∥ DC$ で、$AC$ と $BD$ の交点を $O$ とする。$AB = ${ab}$、$DC = ${cd}$、$AO = ${ao}$ のとき、$OC$ の長さを求めよ。`,
           figure: sandglass,
           fields: [val('OC', cd * k)],
-          hints: ['$△OAB$ ∽ $△OCD$。'],
+          hints: ['$△OAB$ ∽ $△OCD$。', '$A$ と $C$、$B$ と $D$ が対応する。$AO : OC = AB : CD$。'],
           solution: [`$AO : OC = AB : CD$`, `$${ao} : OC = ${ab} : ${cd}$ より $OC = ${cd * k}$`],
           params: { ab, cd, ao },
         };
@@ -142,7 +142,7 @@ const unit: UnitDef = {
         return {
           prompt: `$△ABC$ ∽ $△DEF$ で、相似比は $${m} : ${n}$ である。$△ABC = ${m * m * k}$ cm$^2$ のとき、$△DEF$ の面積を求めよ。`,
           fields: [val('△DEF', n * n * k, 'cm²')],
-          hints: ['面積比は相似比の2乗。'],
+          hints: ['面積比は相似比の2乗。', '$△ABC : △DEF = m^2 : n^2$ の比の式を立てる。'],
           solution: [`面積比は $${m * m} : ${n * n}$`, `$△DEF = ${n * n * k}$ cm$^2$`],
           params: { m, n, s: m * m * k },
         };
@@ -162,7 +162,7 @@ const unit: UnitDef = {
         return {
           prompt: `$△ABC$ の辺 $BC$ 上に $BD : DC = ${m} : ${n}$ の点 $D$ がある。$△ABC = ${(m + n) * k}$ cm$^2$ のとき、$△ADC$ の面積を求めよ。`,
           fields: [val('△ADC', n * k, 'cm²')],
-          hints: ['全体は底辺で何個分か。'],
+          hints: ['全体は底辺で何個分か。', '高さが共通な三角形の面積比は、底辺の比に等しい。'],
           solution: [`$△ADC = ${(m + n) * k} \\times \\frac{${n}}{${m + n}}$`, `$= ${n * k}$ cm$^2$`],
           params: { m, n, s: (m + n) * k },
         };
@@ -210,7 +210,7 @@ const unit: UnitDef = {
         return {
           prompt: `$AD ∥ BC$ の台形 $ABCD$ で $AD : BC = ${a} : ${b}$。対角線の交点を $P$ とする。$△PAD = ${a * a * k}$ cm$^2$ のとき、台形の面積を求めよ。`,
           fields: [val('台形', (a + b) * (a + b) * k, 'cm²')],
-          hints: ['4つの三角形に分けて考える。'],
+          hints: ['4つの三角形に分けて考える。', '$△PAD$ ∽ $△PCB$。残りの2つは、底辺の比 $AP : PC$ から出す。'],
           solution: [
             `$△PBC = ${b * b * k}$（相似比の2乗）`,
             `$△PAB = △PCD = ${a * b * k}$（底辺比）`,
@@ -253,7 +253,10 @@ const unit: UnitDef = {
             checklist: ['重なる角を「共通な角」と書いた', '頂点の対応順が合っている', '辺の比を対応順に立てた'],
           },
           hints: ['2つの三角形を同じ向きに描き直す。', '対応は $A - A$、$B - C$、$C - D$。'],
-          solution: [`$AB : AC = AC : AD$ より $AC = ${ac}$`],
+          solution: [
+            '$∠BAC = ∠CAD$（共通な角）と $∠ABC = ∠ACD$（仮定）より、2組の角がそれぞれ等しいので $△ABC$ ∽ $△ACD$。',
+            `$AB : AC = AC : AD$ より $AC^2 = ${ab} \\times ${ad} = ${ac2}$。$AC > 0$ なので $AC = ${ac}$`,
+          ],
           params: { ab, ad },
         };
       },
@@ -268,7 +271,7 @@ const unit: UnitDef = {
       prompt: '$△ABC$ の辺 $AB$、$AC$ の中点をそれぞれ $M$、$N$ とする。$BC = 14$ cm、$△AMN = 6$ cm$^2$ のとき、$MN$ の長さと台形 $MBCN$ の面積を求めよ。',
       figure: pyramid(0.5),
       fields: [val('MN', 7, 'cm'), val('台形', 18, 'cm²')],
-      hints: ['$△AMN$ ∽ $△ABC$ で相似比は $1 : 2$。'],
+      hints: ['$△AMN$ ∽ $△ABC$ で相似比は $1 : 2$。', '中点連結定理で $MN$。面積比 $1 : 4$ から台形は全体の残り。'],
       solution: ['$MN = \\frac{1}{2}BC = 7$', '$△ABC = 24$ なので台形は $24 - 6 = 18$'],
       params: {},
     },
@@ -279,7 +282,7 @@ const unit: UnitDef = {
       difficulty: 2,
       prompt: '$△ABC = 60$ cm$^2$ で、辺 $AB$ 上に $AD : DB = 2 : 3$ の点 $D$、辺 $AC$ 上に $AE : EC = 3 : 1$ の点 $E$ をとる。$△ADE$ の面積を求めよ。',
       fields: [val('△ADE', 18, 'cm²')],
-      hints: ['まず $△ADC$、次に $△ADE$。どちらも高さが共通。'],
+      hints: ['まず $△ADC$、次に $△ADE$。どちらも高さが共通。', '$△ADC$ は全体の $\\frac{2}{5}$。そのうち $AE : AC$ の分だけが $△ADE$。'],
       solution: ['$△ADC = 60 \\times \\frac{2}{5} = 24$', '$△ADE = 24 \\times \\frac{3}{4} = 18$'],
       params: {},
     },

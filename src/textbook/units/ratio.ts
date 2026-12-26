@@ -1,5 +1,5 @@
 import type { UnitDef } from '../types';
-import { frac, gcd, pick, range, ratio, tape, val } from '../lib';
+import { frac, gcd, pick, range, ratio, tape, tex, val } from '../lib';
 
 const unit: UnitDef = {
   id: 'ratio',
@@ -85,8 +85,8 @@ const unit: UnitDef = {
         return {
           prompt: `比 $${a * k} : ${b * k}$ を最も簡単な整数の比にせよ。`,
           fields: [ratio('比', a, b)],
-          hints: ['両方を割り切れる数を探す。'],
-          solution: [`両方を $${k}$ で割る。$${a * k} : ${b * k} = ${a} : ${b}$`],
+          hints: ['両方を割り切れる数を探す。', '2つの数の最大公約数で、両方を一度に割る。'],
+          solution: [`$${a * k}$ と $${b * k}$ の最大公約数は $${k}$。`, `両方を $${k}$ で割って $${a * k} : ${b * k} = ${a} : ${b}$`],
           params: { x: a * k, y: b * k },
         };
       },
@@ -105,7 +105,7 @@ const unit: UnitDef = {
           prompt: `$${a} : ${b} = ${c} : x$ の $x$ を求めよ。`,
           fields: [val('x =', frac(b * c, a))],
           hints: ['左の項が何倍になったかを見る。', '内項の積と外項の積は等しい。'],
-          solution: [`$${a} \\times x = ${b} \\times ${c}$`, `$x = \\frac{${b * c}}{${a}}$ を約分する。`],
+          solution: [`$${a} \\times x = ${b} \\times ${c}$`, `$x = \\frac{${b * c}}{${a}}${gcd(b * c, a) > 1 ? ` = ${tex(frac(b * c, a))}` : ''}$`],
           params: { a, b, c },
         };
       },
@@ -148,8 +148,15 @@ const unit: UnitDef = {
         return {
           prompt,
           fields: [val(mode === 1 ? '割合' : '人数', mode === 0 ? part : mode === 1 ? pct : base, mode === 1 ? '%' : '人')],
-          hints: ['どれがもとにする量かを決める。'],
-          solution: [`比べる量 $=$ もとにする量 $\\times$ 割合。$${part} = ${base} \\times \\frac{${pct}}{100}$`],
+          hints: ['どれがもとにする量かを決める。', '「もとにする量 $\\times$ 割合 $=$ 比べる量」の式に、分かっている数を入れる。'],
+          solution: [
+            '比べる量 $=$ もとにする量 $\\times$ 割合。',
+            mode === 0
+              ? `$${base} \\times \\frac{${pct}}{100} = ${part}$（人）`
+              : mode === 1
+                ? `割合 $= \\frac{${part}}{${base}}$ なので $\\frac{${part}}{${base}} \\times 100 = ${pct}$（$\\%$）`
+                : `全体を $x$ 人とすると $x \\times \\frac{${pct}}{100} = ${part}$。$x = ${part} \\times \\frac{100}{${pct}} = ${base}$`,
+          ],
           params: { base, pct, part, mode },
         };
       },
@@ -198,7 +205,7 @@ const unit: UnitDef = {
         return {
           prompt: `原価のわからない品物に $${up}\\%$ の利益を見込んで定価をつけ、定価の $${off}\\%$ 引きで売ったところ、利益は $${gain}$ 円だった。原価はいくらか。`,
           fields: [val('原価', cost, '円')],
-          hints: ['原価を $x$ 円として、定価と売値を $x$ で表す。'],
+          hints: ['原価を $x$ 円として、定価と売値を $x$ で表す。', '利益は「売値 $-$ 原価」。これを $x$ の式にして等式をつくる。'],
           solution: [
             `売値は $x \\times \\frac{${100 + up}}{100} \\times \\frac{${100 - off}}{100}$`,
             `売値 $- x = ${gain}$ を解くと $x = ${cost}$`,
@@ -223,7 +230,7 @@ const unit: UnitDef = {
         return {
           prompt: `濃度 $${low}\\%$ の食塩水と $${high}\\%$ の食塩水を混ぜて、$${mid}\\%$ の食塩水を $${total}$ g 作る。それぞれ何 g 混ぜるか。`,
           fields: [val(`${low}%の食塩水`, x, 'g'), val(`${high}%の食塩水`, y, 'g')],
-          hints: ['食塩水の重さと、食塩の重さでそれぞれ式を作る。'],
+          hints: ['食塩水の重さと、食塩の重さでそれぞれ式を作る。', '食塩の重さは「食塩水の重さ $\\times$ 濃度」。混ぜる前の合計と混ぜた後が等しい。'],
           solution: [
             `$x + y = ${total}$`,
             `$\\frac{${low}}{100}x + \\frac{${high}}{100}y = ${total} \\times \\frac{${mid}}{100}$`,
@@ -242,7 +249,7 @@ const unit: UnitDef = {
       difficulty: 1,
       prompt: '$\\frac{2}{3} : \\frac{4}{5}$ を最も簡単な整数の比にせよ。',
       fields: [ratio('比', 5, 6)],
-      hints: ['両方に分母の公倍数をかける。'],
+      hints: ['両方に分母の公倍数をかける。', '$3$ と $5$ の最小公倍数 $15$ を両方にかける。'],
       solution: ['$15$ 倍すると $10 : 12$。', '$= 5 : 6$'],
       params: {},
     },
@@ -253,7 +260,7 @@ const unit: UnitDef = {
       difficulty: 2,
       prompt: '定価 $2000$ 円の品物を $20\\%$ 値上げしたあと、$20\\%$ 値引きした。今の値段は何円か。',
       fields: [val('値段', 1920, '円')],
-      hints: ['2回目の割合のもとは、値上げ後の値段。'],
+      hints: ['2回目の割合のもとは、値上げ後の値段。', '$20\\%$ 値上げは $\\times 1.2$ ではなく $\\times \\frac{6}{5}$ と分数で計算できる。'],
       solution: ['$2000 \\times \\frac{6}{5} = 2400$', '$2400 \\times \\frac{4}{5} = 1920$ 円'],
       params: {},
     },

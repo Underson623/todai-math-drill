@@ -1,5 +1,5 @@
 import type { UnitDef } from '../types';
-import { geom, pick, range, root, surd, val } from '../lib';
+import { geom, pick, range, root, surd, tex, val } from '../lib';
 
 const rightTriangle = (a: string, b: string, c: string) =>
   geom({
@@ -101,7 +101,7 @@ const unit: UnitDef = {
           prompt: `直角をはさむ2辺が $${a}$ と $${b}$ の直角三角形の斜辺を求めよ。`,
           figure: rightTriangle(`${a}`, `${b}`, 'x'),
           fields: [val('x =', root(1, a * a + b * b))],
-          hints: ['2辺の2乗を足す。'],
+          hints: ['2辺の2乗を足す。', '$c^2 = a^2 + b^2$ を計算し、最後に正の平方根をとって簡単にする。'],
           solution: [`$x^2 = ${a}^2 + ${b}^2 = ${a * a + b * b}$`, '$x > 0$ の平方根を簡単にする。'],
           params: { a, b },
         };
@@ -120,7 +120,7 @@ const unit: UnitDef = {
           prompt: `斜辺が $${c}$、他の1辺が $${a}$ の直角三角形の残りの辺を求めよ。`,
           figure: rightTriangle(`${a}`, 'x', `${c}`),
           fields: [val('x =', root(1, c * c - a * a))],
-          hints: ['斜辺の2乗から引く。'],
+          hints: ['斜辺の2乗から引く。', '求める辺を $x$ とすると $x^2 + a^2 = c^2$。斜辺がどれかを取り違えない。'],
           solution: [`$x^2 = ${c}^2 - ${a}^2 = ${c * c - a * a}$`, '$x > 0$ の平方根を簡単にする。'],
           params: { a, c },
         };
@@ -142,8 +142,10 @@ const unit: UnitDef = {
         return {
           prompt,
           fields: [val('長さ', root(k, kind === 0 ? 2 : 3))],
-          hints: [kind === 0 ? '$1 : 1 : \\sqrt{2}$' : '$1 : 2 : \\sqrt{3}$'],
-          solution: [kind === 0 ? `$${k} \\times \\sqrt{2}$` : `$${k} \\times \\sqrt{3}$`],
+          hints: [kind === 0 ? '$1 : 1 : \\sqrt{2}$' : '$1 : 2 : \\sqrt{3}$', '図をかき、比のどの数が分かっている辺にあたるかを確かめる。'],
+          solution: kind === 0
+            ? ['直角二等辺三角形の比 $1 : 1 : \\sqrt{2}$ より、対角線は1辺の $\\sqrt{2}$ 倍。', `$${k} \\times \\sqrt{2} = ${k}\\sqrt{2}$`]
+            : [kind === 1 ? `半分に分けると、底辺 $${k}$ の $30^\\circ, 60^\\circ, 90^\\circ$ の直角三角形。` : `斜辺 $${2 * k}$ の半分 $${k}$ が、$30^\\circ$ の向かいの辺。`, `$1 : \\sqrt{3}$ より $${k} \\times \\sqrt{3} = ${k}\\sqrt{3}$`],
           params: { len: kind === 0 ? k : 2 * k, kind },
         };
       },
@@ -162,8 +164,11 @@ const unit: UnitDef = {
         return {
           prompt: `2点 $A(${x1},\\ ${y1})$、$B(${x2},\\ ${y2})$ の間の距離を求めよ。`,
           fields: [val('AB', root(1, (x2 - x1) ** 2 + (y2 - y1) ** 2))],
-          hints: ['横の差と縦の差を2辺とする直角三角形を考える。'],
-          solution: [`$AB^2 = ${x2 - x1}^2 + ${Math.abs(y2 - y1)}^2 = ${(x2 - x1) ** 2 + (y2 - y1) ** 2}$`],
+          hints: ['横の差と縦の差を2辺とする直角三角形を考える。', '$AB^2 =$（$x$ の差）$^2 +$（$y$ の差）$^2$。'],
+          solution: [
+            `$AB^2 = ${x2 - x1}^2 + ${Math.abs(y2 - y1)}^2 = ${(x2 - x1) ** 2 + (y2 - y1) ** 2}$`,
+            `$AB > 0$ より $AB = ${tex(root(1, (x2 - x1) ** 2 + (y2 - y1) ** 2))}$`,
+          ],
           params: { x1, y1, x2, y2 },
         };
       },
@@ -199,7 +204,7 @@ const unit: UnitDef = {
         return {
           prompt: `半径 $${r}$ の円 $O$ の外の点 $P$ から接線 $PA$ を引く。$OP = ${d}$ のとき、$PA$ の長さを求めよ。`,
           fields: [val('PA', root(1, d * d - r * r))],
-          hints: ['接線は接点を通る半径と垂直。'],
+          hints: ['接線は接点を通る半径と垂直。', '$△OAP$ は $∠A$ が直角で、$OP$ が斜辺。'],
           solution: [`$∠OAP = 90^\\circ$`, `$PA^2 = ${d}^2 - ${r}^2 = ${d * d - r * r}$`],
           params: { r, d },
         };
@@ -249,8 +254,8 @@ const unit: UnitDef = {
       difficulty: 2,
       prompt: '1辺が $6$ の正三角形の面積を求めよ。',
       fields: [val('面積', root(9, 3))],
-      hints: ['高さは $3\\sqrt{3}$。'],
-      solution: ['$\\frac{1}{2} \\times 6 \\times 3\\sqrt{3} = 9\\sqrt{3}$'],
+      hints: ['高さは $3\\sqrt{3}$。', '高さは、底辺の半分を使って三平方の定理で出せる。'],
+      solution: ['高さは $1 : 2 : \\sqrt{3}$ の比より $3\\sqrt{3}$。', '面積 $= \\frac{1}{2} \\times 6 \\times 3\\sqrt{3} = 9\\sqrt{3}$'],
       params: {},
     },
     {
@@ -260,7 +265,7 @@ const unit: UnitDef = {
       difficulty: 2,
       prompt: '$AB = 7$、$BC = 6$、$CA = 5$ の $△ABC$ で、$A$ から $BC$ に垂線 $AH$ を引く。$BH$ の長さと面積を求めよ。',
       fields: [val('BH', 5), val('面積', root(6, 6))],
-      hints: ['$BH = x$ とおく。'],
+      hints: ['$BH = x$ とおく。', '$AH^2$ を $△ABH$ と $△ACH$ の2通りで表して等しいとおく。'],
       solution: ['$49 - x^2 = 25 - (6-x)^2$', '$x = 5$、$AH = 2\\sqrt{6}$、面積 $6\\sqrt{6}$'],
       params: {},
     },
@@ -271,7 +276,7 @@ const unit: UnitDef = {
       difficulty: 3,
       prompt: '$AB = 7$、$BC = 9$、$CA = 8$ の $△ABC$ に内接円があり、辺 $BC$、$CA$、$AB$ との接点を $D$、$E$、$F$ とする。$AF$ の長さを求めよ。',
       fields: [val('AF', 3)],
-      hints: ['円の外の1点から引いた2本の接線の長さは等しい。'],
+      hints: ['円の外の1点から引いた2本の接線の長さは等しい。', '$AF = x$ とおき、$BD$ と $CD$ を $x$ で表して和を $BC$ にする。'],
       solution: ['$AF = x$ とおくと $BD = 7 - x$、$CD = 8 - x$', '$(7-x) + (8-x) = 9$ より $x = 3$'],
       params: {},
     },

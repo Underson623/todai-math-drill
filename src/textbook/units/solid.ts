@@ -98,7 +98,7 @@ const unit: UnitDef = {
           prompt: `縦 $${a}$、横 $${b}$、高さ $${c}$ の直方体の対角線の長さを求めよ。`,
           figure: cuboid(`${a}`, `${b}`, `${c}`),
           fields: [val('AG', root(1, a * a + b * b + c * c))],
-          hints: ['3辺の2乗の和。'],
+          hints: ['3辺の2乗の和。', '底面の対角線を出してから、高さと合わせてもう一度三平方。'],
           solution: [`$\\sqrt{${a}^2 + ${b}^2 + ${c}^2}$`, `$= \\sqrt{${a * a + b * b + c * c}}$ を簡単にする。`],
           params: { a, b, c },
         };
@@ -116,7 +116,7 @@ const unit: UnitDef = {
           prompt: `母線 $${l}$、底面の半径 $${r}$ の円錐の高さと体積を求めよ。（体積は $V\\pi$ の $V$ を入力）`,
           figure: cone(`${r}`, `${l}`),
           fields: [val('高さ', h), val('体積 V', frac(r * r * h, 3), 'π')],
-          hints: ['高さは母線と半径の直角三角形から。'],
+          hints: ['高さは母線と半径の直角三角形から。', '体積は $\\frac{1}{3} \\times$ 底面積 $\\times$ 高さ。'],
           solution: [`$h^2 = ${l}^2 - ${r}^2$ より $h = ${h}$`, `$\\frac{1}{3} \\times ${r}^2\\pi \\times ${h}$`],
           params: { r, l },
         };
@@ -135,7 +135,7 @@ const unit: UnitDef = {
         return {
           prompt: `底面が1辺 $${a}$ の正方形で、側面の辺がすべて $${l}$ の正四角錐の高さと体積を求めよ。`,
           fields: [val('高さ', root(1, h2)), val('体積', root(a * a, h2, 3))],
-          hints: ['頂点から下ろした垂線の足は、正方形の対角線の中点。'],
+          hints: ['頂点から下ろした垂線の足は、正方形の対角線の中点。', '対角線の半分と側面の辺で直角三角形を作り、高さを出す。'],
           solution: [`対角線の半分は $\\frac{${a}\\sqrt{2}}{2}$`, `$h^2 = ${l}^2 - ${(a * a) / 2} = ${h2}$`, `体積 $= \\frac{1}{3} \\times ${a}^2 \\times h$`],
           params: { a, l },
         };
@@ -155,7 +155,7 @@ const unit: UnitDef = {
         return {
           prompt: `体積 $${whole}\\pi$ の円錐を、底面に平行な平面で切る。切り口は頂点から高さの $\\frac{${m}}{${n}}$ の位置にある。小さい円錐と、残った立体の体積を求めよ。（$V\\pi$ の $V$ を入力）`,
           fields: [val('小さい円錐', top, 'π'), val('残り', whole - top, 'π')],
-          hints: ['2つの円錐は相似。体積比は相似比の3乗。'],
+          hints: ['2つの円錐は相似。体積比は相似比の3乗。', '残った立体 $=$ 全体 $-$ 小さい円錐。'],
           solution: [`相似比 $${m} : ${n}$、体積比 $${m ** 3} : ${n ** 3}$`, `小さい円錐 $${top}\\pi$、残り $${whole - top}\\pi$`],
           params: { m, n, whole },
         };
@@ -175,7 +175,7 @@ const unit: UnitDef = {
           prompt: `$EF = ${a}$、$FG = ${b}$、$AE = ${c}$ の直方体がある。頂点 $A$ から表面を通って頂点 $G$ まで行く最短の長さを求めよ。`,
           figure: cuboid(`${a}`, `${b}`, `${c}`),
           fields: [val('長さ', root(1, d2))],
-          hints: ['開き方は3通り。すべて比べる。'],
+          hints: ['開き方は3通り。すべて比べる。', '開いた長方形の対角線が道すじ。たて・横の和の組み合わせを変えて比べる。'],
           solution: [
             `$\\sqrt{(${a}+${b})^2 + ${c}^2},\\ \\sqrt{${a}^2 + (${b}+${c})^2},\\ \\sqrt{(${a}+${c})^2 + ${b}^2}$`,
             `いちばん小さいのは $\\sqrt{${d2}}$`,
@@ -199,7 +199,7 @@ const unit: UnitDef = {
           prompt: `母線 $OA = ${l}$、底面の半径 $${r}$ の円錐で、点 $A$ から側面を1周して $A$ に戻る最短の長さを求めよ。`,
           figure: cone(`${r}`, `${l}`),
           fields: [val('長さ', answer)],
-          hints: ['側面の展開図の中心角を求める。'],
+          hints: ['側面の展開図の中心角を求める。', '中心角 $= 360^\\circ \\times \\frac{r}{l}$。展開図の上では直線が最短。'],
           solution: [`中心角 $= 360^\\circ \\times \\frac{${r}}{${l}} = ${angle}^\\circ$`, `半径 $${l}$、中心角 $${angle}^\\circ$ の弦の長さを求める。`],
           params: { r, l },
         };
@@ -235,7 +235,7 @@ const unit: UnitDef = {
       difficulty: 1,
       prompt: '半径 $3$ の球の体積と表面積を求めよ。（$V\\pi$、$S\\pi$ の $V, S$ を入力）',
       fields: [val('体積 V', 36, 'π'), val('表面積 S', 36, 'π')],
-      hints: ['体積 $\\frac{4}{3}\\pi r^3$、表面積 $4\\pi r^2$。'],
+      hints: ['体積 $\\frac{4}{3}\\pi r^3$、表面積 $4\\pi r^2$。', '$r = 3$ をそれぞれの公式に代入し、$\\pi$ の前の数を答える。'],
       solution: ['$\\frac{4}{3}\\pi \\times 27 = 36\\pi$', '$4\\pi \\times 9 = 36\\pi$'],
       params: {},
     },
@@ -247,7 +247,7 @@ const unit: UnitDef = {
       prompt: '母線 $9$、底面の半径 $3$ の円錐の展開図で、側面のおうぎ形の中心角と側面積（$S\\pi$ の $S$）を求めよ。',
       figure: cone('3', '9'),
       fields: [val('中心角', 120, '°'), val('側面積 S', 27, 'π')],
-      hints: ['中心角 $= 360 \\times \\frac{r}{l}$。'],
+      hints: ['中心角 $= 360 \\times \\frac{r}{l}$。', '側面積は $\\pi \\times$ 母線 $\\times$ 底面の半径。'],
       solution: ['$360^\\circ \\times \\frac{3}{9} = 120^\\circ$', '$\\pi \\times 9 \\times 3 = 27\\pi$'],
       params: {},
     },
@@ -258,7 +258,7 @@ const unit: UnitDef = {
       difficulty: 3,
       prompt: '$AB = AD = 6$、$AE = 3$ の直方体で、三角錐 $A$-$BDE$ の辺 $AB, AD, AE$ 上に $AP = 4$、$AQ = 4$、$AR = 2$ の点 $P, Q, R$ をとる。三角錐 $A$-$PQR$ と立体 $PQR$-$BDE$ の体積比を求めよ。',
       fields: [{ type: 'ratio', label: 'A-PQR : PQR-BDE', answer: [8, 19] }],
-      hints: ['3辺とも $2 : 3$ なので相似。'],
+      hints: ['3辺とも $2 : 3$ なので相似。', '相似比が $a : b$ なら体積比は $a^3 : b^3$。引き算で残りの立体を出す。'],
       solution: ['相似比 $2 : 3$ より体積比 $8 : 27$', '残りは $27 - 8 = 19$'],
       params: {},
     },

@@ -139,8 +139,11 @@ const unit: UnitDef = {
         return {
           prompt: `関数 $y = ${coef(n, d)}x^2$ で、$x$ が $${p}$ から $${q}$ まで増加するときの変化の割合を求めよ。`,
           fields: [val('変化の割合', frac(n * (p + q), d))],
-          hints: ['変化の割合は $a(p+q)$。'],
-          solution: [`$a(p+q)$ に代入する。$a(p+q) = ${coef(n, d) === '' ? '1' : coef(n, d) === '-' ? '(-1)' : coef(n, d)} \\times (${p} + ${sgn(q)})$`],
+          hints: ['変化の割合は $a(p+q)$。', '$x = p$ と $x = q$ の $y$ の値を出し、「$y$ の増加量 $\\div$ $x$ の増加量」で確かめてもよい。'],
+          solution: [
+            `$a(p+q)$ に代入する。$a(p+q) = ${coef(n, d) === '' ? '1' : coef(n, d) === '-' ? '(-1)' : coef(n, d)} \\times (${p} + ${sgn(q)})$`,
+            `計算して、変化の割合は $${tex(frac(n * (p + q), d))}$`,
+          ],
           params: { n, d, p, q },
         };
       },
@@ -163,7 +166,7 @@ const unit: UnitDef = {
         return {
           prompt: `放物線 $y = x^2$ と直線 $y = ${linear(m, k)}$ の交点の $x$ 座標をすべて求めよ。`,
           fields: [set('x =', [r, s])],
-          hints: ['$y$ を消して $x^2 = $（直線の右辺）と置く。'],
+          hints: ['$y$ を消して $x^2 = $（直線の右辺）と置く。', '右辺を左に移して2次方程式を解く。解は2つ。'],
           solution: [
             `$x^2 = ${linear(m, k)}$`,
             `$x^2 ${term(-m, 'x')} - ${k} = 0$`,
@@ -268,7 +271,7 @@ const unit: UnitDef = {
       difficulty: 2,
       prompt: '関数 $y = -\\frac{1}{3}x^2$ で $-6 \\leqq x \\leqq 3$ のとき、$y$ の変域を求めよ。',
       fields: [val('最小値', -12), val('最大値', 0)],
-      hints: ['$a < 0$ なので $0$ が最大値になる。'],
+      hints: ['$a < 0$ なので $0$ が最大値になる。', '定義域が $0$ をまたぐ。両端のうち、軸から遠い方で最小になる。'],
       solution: ['$x = -6$ で $y = -12$、$x = 0$ で $y = 0$。', '$-12 \\leqq y \\leqq 0$'],
       params: {},
     },
@@ -279,7 +282,7 @@ const unit: UnitDef = {
       difficulty: 2,
       prompt: '放物線 $y = \\frac{1}{2}x^2$ と直線 $y = \\frac{1}{2}x + 3$ の交点を $P, Q$ とする。原点を $O$ として $△OPQ$ の面積を求めよ。',
       fields: [val('面積', frac(15, 2))],
-      hints: ['両辺を2倍すると $x^2 - x - 6 = 0$。'],
+      hints: ['両辺を2倍すると $x^2 - x - 6 = 0$。', '直線の $y$ 切片で $△OPQ$ を2つの三角形に分ける。'],
       solution: ['$x = -2, 3$。切片は $3$。', '$\\frac{1}{2} \\times 3 \\times (2 + 3) = \\frac{15}{2}$'],
       params: {},
     },

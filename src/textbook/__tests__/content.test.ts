@@ -53,8 +53,9 @@ function typed(f: Field): string {
 
 function checkProblem(p: TbProblem, verify: Verifier) {
   expect(p.fields.length, p.key).toBeGreaterThan(0);
-  expect(p.hints.length).toBeGreaterThan(0);
-  expect(p.solution.length).toBeGreaterThan(0);
+  // ヒントは段階を分けて2つ以上。解説は途中の式を含めて2行以上（答えだけで終わらせない）
+  expect(p.hints.length, `hints: ${p.sourceId}`).toBeGreaterThanOrEqual(2);
+  expect(p.solution.length, `solution: ${p.sourceId}`).toBeGreaterThanOrEqual(2);
   const text = [p.prompt, ...p.hints, ...p.solution].join('\n');
   expect(text, p.key).not.toMatch(/NaN|undefined|Infinity|\[object/);
   verify(p, p.fields.map(answerOf));

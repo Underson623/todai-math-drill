@@ -86,7 +86,7 @@ const unit: UnitDef = {
         return {
           prompt: `$y = ${quad(a, -2 * a * p, a * p * p + q)}$ のグラフの頂点を求めよ。`,
           fields: [val('x =', p), val('y =', q)],
-          hints: ['平方完成する。'],
+          hints: ['平方完成する。', '$y = a(x-p)^2 + q$ の頂点は $(p, q)$。かっこの中の符号に注意。'],
           solution: [`$y = ${vertexForm(a, p, q)}$`, `頂点は $(${p}, ${q})$`],
           params: { a, b: -2 * a * p, c: a * p * p + q },
         };
@@ -104,7 +104,7 @@ const unit: UnitDef = {
         return {
           prompt: `$${quad(1, -(r + s), r * s)} ${less ? '<' : '>'} 0$ を解け。`,
           fields: [set('境目の x', [r, s]), choice('範囲', ['2数の間', '2数の外側'], less ? '2数の間' : '2数の外側')],
-          hints: ['まず $= 0$ の解を求める。'],
+          hints: ['まず $= 0$ の解を求める。', 'グラフをかき、$x$ 軸より上か下かで範囲を読む。'],
           solution: [`境目は $x = ${r}, ${s}$`, less ? `$${r} < x < ${s}$` : `$x < ${r}$ または $${s} < x$`],
           params: { b: -(r + s), c: r * s, less: less ? 1 : 0 },
         };
@@ -122,8 +122,8 @@ const unit: UnitDef = {
         return {
           prompt: `$y = ${quad(a, -2 * a * p, a * p * p + q)}$ の${a > 0 ? '最小値' : '最大値'}を求めよ。`,
           fields: [val(a > 0 ? '最小値' : '最大値', q)],
-          hints: ['頂点の $y$ 座標。'],
-          solution: [`$y = ${vertexForm(a, p, q)}$`],
+          hints: ['頂点の $y$ 座標。', '$x^2$ の係数が正なら最小値、負なら最大値をもつ。'],
+          solution: [`平方完成すると $y = ${vertexForm(a, p, q)}$`, `$x = ${p}$ のとき、${a > 0 ? '最小値' : '最大値'}は $${q}$`],
           params: { a, b: -2 * a * p, c: a * p * p + q },
         };
       },
@@ -144,7 +144,7 @@ const unit: UnitDef = {
         return {
           prompt: `$y = ${quad(a, -2 * a * p, a * p * p + q)}$（$${lo} \\leqq x \\leqq ${hi}$）の最大値と最小値を求めよ。`,
           fields: [val('最大値', Math.max(...values)), val('最小値', Math.min(...values))],
-          hints: ['平方完成して、軸が定義域に入るか調べる。'],
+          hints: ['平方完成して、軸が定義域に入るか調べる。', '頂点と両端の値を比べる。'],
           solution: [`$y = ${vertexForm(a, p, q)}$`, `軸は $x = ${p}$。定義域 $${lo} \\leqq x \\leqq ${hi}$ との位置を比べる。`, `端と頂点（定義域内なら）の値を比べて、最大値 $${Math.max(...values)}$、最小値 $${Math.min(...values)}$`],
           params: { a, b: -2 * a * p, c: a * p * p + q, lo, hi },
         };
@@ -165,8 +165,12 @@ const unit: UnitDef = {
         return {
           prompt: `2次関数 $y = ax^2 + bx + c$ のグラフが3点 $(${x1}, ${f(x1)})$、$(0, ${c})$、$(${x3}, ${f(x3)})$ を通る。$a, b, c$ を求めよ。`,
           fields: [val('a =', a), val('b =', b), val('c =', c)],
-          hints: ['$x = 0$ の点から $c$ が分かる。'],
-          solution: [`$c = ${c}$`, '残り2点を代入して $a, b$ の連立方程式を解く。'],
+          hints: ['$x = 0$ の点から $c$ が分かる。', '残りの2点を代入し、$a$ と $b$ の連立方程式にする。'],
+          solution: [
+            `点 $(0, ${c})$ より $c = ${c}$`,
+            `残り2点を代入し、$x$ 座標で割って整理すると $${x1 === -1 ? '-' : x1}a + b = ${a * x1 + b}$、$${x3 === 1 ? '' : x3}a + b = ${a * x3 + b}$`,
+            `2式を解いて $a = ${a}$、$b = ${b}$`,
+          ],
           params: { x1, y1: f(x1), y2: c, x3, y3: f(x3) },
         };
       },
@@ -185,7 +189,7 @@ const unit: UnitDef = {
         return {
           prompt: `$y = x^2 ${term(-2 * p, 'x')} + k$（$${lo} \\leqq x \\leqq ${hiIn}$）の最小値が $${min}$ であるとき、定数 $k$ と最大値を求めよ。`,
           fields: [val('k =', k), val('最大値', Math.max((lo - p) ** 2, (hiIn - p) ** 2) + min)],
-          hints: ['軸は定義域の中にある。'],
+          hints: ['軸は定義域の中にある。', '下に凸なので、最小は頂点、最大は軸から遠い方の端。'],
           solution: [`$y = ${square(p)} + k - ${p * p}$`, `最小値 $k - ${p * p} = ${min}$`],
           params: { p, lo, hi: hiIn, min },
         };
@@ -204,7 +208,7 @@ const unit: UnitDef = {
         return {
           prompt: `すべての実数 $x$ で $x^2 ${term(-2 * h, 'x')} + k ${term(shift, '')} > 0$ となる定数 $k$ の範囲は $k > $ □ である。□ を求めよ。`,
           fields: [val('□', bound)],
-          hints: ['グラフが $x$ 軸より上にある条件。頂点の $y$ 座標を調べる。'],
+          hints: ['グラフが $x$ 軸より上にある条件。頂点の $y$ 座標を調べる。', '平方完成した定数の部分が正であればよい。'],
           solution: [`頂点の $y$ 座標は $k ${term(shift, '')} - ${h * h}$`, `これが正: $k > ${bound}$`],
           params: { h, shift },
         };
@@ -219,8 +223,8 @@ const unit: UnitDef = {
       difficulty: 2,
       prompt: '$y = x^2$ のグラフを $x$ 軸方向に $3$、$y$ 軸方向に $-2$ 平行移動した式を $y = x^2 + bx + c$ とする。$b, c$ を求めよ。',
       fields: [val('b =', -6), val('c =', 7)],
-      hints: ['$y = (x-3)^2 - 2$'],
-      solution: ['展開して $x^2 - 6x + 7$'],
+      hints: ['$y = (x-3)^2 - 2$', '$x$ 軸方向に $p$ の移動は、$x$ を $x - p$ に置きかえる。'],
+      solution: ['$x$ を $x - 3$ に置きかえて $-2$ を加えると $y = (x-3)^2 - 2$', '展開して $x^2 - 6x + 7$ なので $b = -6$、$c = 7$'],
       params: {},
     },
     {
@@ -230,8 +234,8 @@ const unit: UnitDef = {
       difficulty: 2,
       prompt: '$y = x^2 + 3x + 1$ の最小値を求めよ。',
       fields: [val('最小値', frac(-5, 4))],
-      hints: ['$(x + \\frac{3}{2})^2$ を作る。'],
-      solution: ['$(x+\\frac{3}{2})^2 - \\frac{5}{4}$'],
+      hints: ['$(x + \\frac{3}{2})^2$ を作る。', '$x$ の係数 $3$ の半分の2乗を足して引く。'],
+      solution: ['$x^2 + 3x + 1 = (x+\\frac{3}{2})^2 - \\frac{9}{4} + 1$', '$= (x+\\frac{3}{2})^2 - \\frac{5}{4}$ なので、最小値は $-\\frac{5}{4}$'],
       params: {},
     },
     {
@@ -241,8 +245,8 @@ const unit: UnitDef = {
       difficulty: 2,
       prompt: '周の長さが $20$ cm の長方形の面積の最大値を求めよ。',
       fields: [val('最大値', 25, 'cm²')],
-      hints: ['縦を $x$ とすると横は $10 - x$。'],
-      solution: ['$S = x(10-x) = -(x-5)^2 + 25$'],
+      hints: ['縦を $x$ とすると横は $10 - x$。', '面積を $x$ の2次式にして平方完成する。$x$ の範囲も確かめる。'],
+      solution: ['縦を $x$ cm とすると横は $10 - x$ cm（$0 < x < 10$）。', '$S = x(10-x) = -(x-5)^2 + 25$', '$x = 5$ は範囲内なので、最大値は $25$ cm$^2$'],
       params: {},
     },
     {
@@ -252,7 +256,7 @@ const unit: UnitDef = {
       difficulty: 3,
       prompt: '$y = x^2 - 2ax + 3$（$0 \\leqq x \\leqq 2$、$a > 2$）の最小値を $a$ で表すと $\\Box - \\Box a$ の形になる。定数項と $a$ の係数の絶対値を求めよ。',
       fields: [val('定数項', 7), val('a の係数の絶対値', 4)],
-      hints: ['軸 $x = a$ は定義域より右にある。'],
+      hints: ['軸 $x = a$ は定義域より右にある。', '軸より左では減少するので、定義域の右端で最小になる。'],
       solution: ['定義域内では減少するので $x = 2$ で最小。', '$4 - 4a + 3 = 7 - 4a$'],
       params: {},
     },
