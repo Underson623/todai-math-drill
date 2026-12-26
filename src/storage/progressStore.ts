@@ -12,6 +12,8 @@ import {
 import type { TextbookState } from '../textbook/state';
 import { UNITS, unitIdForDrill } from '../textbook/registry';
 import type { TbProblem } from '../textbook/types';
+import { newDeviceId, parsePeers, queueKey } from './sync';
+import type { DeviceSnapshot } from './sync';
 
 export type ThemeMode = 'light' | 'dark';
 
@@ -58,6 +60,10 @@ export interface PersistedProgress {
   reviewQueue: ReviewQueueItem[];
   /** 教科書モードと今日のプリント（追加項目。無ければ読み込み時に作る） */
   textbook: TextbookState;
+  /** この端末の識別子（記録の統合で二重に数えないため） */
+  deviceId: string;
+  /** 読み込んだ他の端末の集計 */
+  peers: Record<string, DeviceSnapshot>;
 }
 
 export const STORAGE_KEY = 'math-sprint-progress-v1';
@@ -106,6 +112,8 @@ export function createInitialProgress(
     patternMisses: {},
     reviewQueue: [],
     textbook: createTextbookState(),
+    deviceId: newDeviceId(),
+    peers: {},
   };
 }
 
@@ -196,6 +204,8 @@ export function loadProgress(): PersistedProgress {
       textbook: parsed.textbook
         ? parseTextbookState(parsed.textbook)
         : migrateTextbook(reviewQueue),
+      deviceId: typeof parsed.deviceId === 'string' ? parsed.deviceId : initial.deviceId,
+      peers: parsePeers(parsed.peers),
     };
   } catch {
     return initial;
@@ -209,6 +219,21 @@ export function saveProgress(state: PersistedProgress): void {
   } catch {
     // Ignore storage quota errors cleanly
   }
+}
+
+function trimResolved(
+  prev: Record<string, string>,
+  removed: ReviewQueueItem[],
+  now: Date,
+): Record<string, string> {
+  if (removed.length === 0) return prev;
+  const next = { ...prev };
+  for (const item of removed) next[queueKey(item)] = now.toISOString();
+  return Object.fromEntries(
+    Object.entries(next)
+      .sort((a, b) => b[1].localeCompare(a[1]))
+      .slice(0, 300),
+  );
 }
 
 /** 解答数・正答数・連続日数を進める（時間は扱わない） */
@@ -313,6 +338,7 @@ export function recordAttempt(
   const patternKey = `${problem.moduleId}:${problem.patternId}`;
   const nextPatternMisses = { ...state.patternMisses };
   let nextReviewQueue = [...state.reviewQueue];
+  const removed: ReviewQueueItem[] = [];
 
   if (!isCorrect) {
     const prevMiss = nextPatternMisses[patternKey];
@@ -343,13 +369,13 @@ export function recordAttempt(
     // Remove matching signature or one matching pattern entry from review queue
     const idxSig = nextReviewQueue.findIndex((i) => i.signature === problem.signature);
     if (idxSig >= 0) {
-      nextReviewQueue.splice(idxSig, 1);
+      removed.push(...nextReviewQueue.splice(idxSig, 1));
     } else {
       const idxPat = nextReviewQueue.findIndex(
         (i) => i.moduleId === problem.moduleId && i.patternId === problem.patternId,
       );
       if (idxPat >= 0) {
-        nextReviewQueue.splice(idxPat, 1);
+        removed.push(...nextReviewQueue.splice(idxPat, 1));
       }
     }
   }
@@ -358,6 +384,7 @@ export function recordAttempt(
     ...countAnswer(state, isCorrect, now),
     textbook: {
       ...state.textbook,
+      resolved: trimResolved(state.textbook.resolved, removed, now),
       reviews: applyReview(
         state.textbook.reviews,
         {

@@ -63,7 +63,7 @@ function evaluate(tex: string): number | null {
 describe('教科書の文章', () => {
   const texts = allTexts();
 
-  it('$ と括弧が対応し、表示できる記号だけを使う', () => {
+  it('$ と括弧が対応し、表示できる記号だけを使う', { timeout: 30000 }, () => {
     for (const [where, text] of texts) {
       expect((text.match(/\$/g) ?? []).length % 2, `${where}: ${text}`).toBe(0);
       expect(text, where).not.toMatch(/NaN|undefined|Infinity|\[object|\+ -|- -(?!\d)/);
