@@ -51,6 +51,17 @@ function renderLineWithMath(line: string): React.ReactNode[] {
   return nodes;
 }
 
+const SYMBOLS: Record<string, string> = {
+  pi: 'π',
+  ldots: '…',
+  cdots: '⋯',
+  Box: '□',
+  Leftrightarrow: '⇔',
+  div: '÷',
+  alpha: 'α',
+  beta: 'β',
+};
+
 function readBracedGroup(src: string, start: number): { content: string; nextIndex: number } {
   if (src[start] !== '{') {
     return { content: src[start] ?? '', nextIndex: start + 1 };
@@ -79,6 +90,12 @@ function parseLatexNodes(src: string): React.ReactNode[] {
         nodes.push(
           <span key={`sp-${key++}`} className="inline-block w-[0.28em]" aria-hidden="true" />,
         );
+        i += 2;
+        continue;
+      }
+      // Escaped symbols `\%` `\{` `\}`
+      if (src[i + 1] === '%' || src[i + 1] === '{' || src[i + 1] === '}') {
+        nodes.push(<span key={`esc-${key++}`}>{src[i + 1]}</span>);
         i += 2;
         continue;
       }
@@ -133,8 +150,8 @@ function parseLatexNodes(src: string): React.ReactNode[] {
         nodes.push(<span key={`sym-${key++}`}>°</span>);
       } else if (cmd === 'times') {
         nodes.push(<span key={`sym-${key++}`} className="mx-[0.1em]">×</span>);
-      } else if (cmd === 'pi') {
-        nodes.push(<span key={`sym-${key++}`}>π</span>);
+      } else if (cmd in SYMBOLS) {
+        nodes.push(<span key={`sym-${key++}`} className="mx-[0.1em]">{SYMBOLS[cmd]}</span>);
       } else {
         nodes.push(<span key={`cmd-${key++}`}>{cmd}</span>);
       }
