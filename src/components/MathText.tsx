@@ -51,6 +51,8 @@ function renderLineWithMath(line: string): React.ReactNode[] {
   return nodes;
 }
 
+const UNITS = new Set(['cm', 'mm', 'km', 'kg', 'mg', 'mL']);
+
 const SYMBOLS: Record<string, string> = {
   pi: 'π',
   ldots: '…',
@@ -196,18 +198,14 @@ function parseLatexNodes(src: string): React.ReactNode[] {
       continue;
     }
 
-    // Italicize single algebraic variables (keep uppercase geometric names like AB, BD, DC, CAB upright)
+    // 変数の小文字（積 ac, bd も）は斜体。大文字の点名は立体。単位は立体
+    // D は判別式の式（D = …, D > 0）だけ斜体で、点の D は立体
     if (/[a-zA-Z]/.test(ch)) {
       let j = i;
       while (j < src.length && /[a-zA-Z]/.test(src[j]!)) j += 1;
       const word = src.slice(i, j);
-      if (word.length === 1 && /[a-zD]/.test(word)) {
-        nodes.push(
-          <span key={`v-${key++}`} className="math-var">
-            {word}
-          </span>,
-        );
-      } else if (/^[xyabpqmn]+$/.test(word) && word.length <= 2) {
+      const discriminant = word === 'D' && /^\s*(=|>|<|\\geqq|\\leqq|\\ge|\\le)/.test(src.slice(j));
+      if (discriminant || (/^[a-z]{1,4}$/.test(word) && !UNITS.has(word))) {
         nodes.push(
           <span key={`v-${key++}`} className="math-var">
             {word}

@@ -4,6 +4,7 @@ import type { DrillMode, PersistedProgress } from '../storage/progressStore';
 import { buildProgressSummaryText, formatDurationMs } from '../storage/progressStore';
 import type { SessionFinishPayload } from './DrillView';
 import { MathText } from './MathText';
+import { plainExponents } from '../engine/mathUtils';
 
 interface ResultViewProps {
   result: SessionFinishPayload;
@@ -125,7 +126,7 @@ export const ResultView: React.FC<ResultViewProps> = ({
                     </span>
                   </div>
                   <p className="text-[12px] text-[var(--ink-secondary)]">
-                    {item.problem.technique}
+                    {plainExponents(item.problem.technique)}
                   </p>
                 </div>
               ))}

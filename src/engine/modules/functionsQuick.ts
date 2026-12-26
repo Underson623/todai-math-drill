@@ -1,6 +1,7 @@
 import type { DrillModule, Problem, Rng } from '../types';
 import {
   formatLinearLatex,
+  formatQuadraticLatex,
   formatRadicalLatex,
   formatRadicalPlain,
   fracVal,
@@ -185,7 +186,7 @@ function generateParabolaLineIntersect(rng: Rng): Problem {
     slotSeparator: ',',
     inputHint: '順不同で正解',
     keypadMode: 'roots',
-    technique: `${aStr}x^2 = ${lineStr} を整理し x^2 - (${lo + hi})x + (${lo * hi}) = 0 を解く`,
+    technique: `交点は ${aStr}x^2 = ${lineStr} の解。整理した ${formatQuadraticLatex(1, -(lo + hi), lo * hi)} = 0 を解く`,
   };
 }
 

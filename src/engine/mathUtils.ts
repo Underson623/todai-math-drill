@@ -169,3 +169,6 @@ export function createSeededRng(seed: number): Rng {
     return state / 0x100000000;
   };
 }
+
+/** 解き方の文（数式マークアップを使わない1行の文）の指数を上付き数字にする */
+export const plainExponents = (text: string): string => text.replace(/\^2/g, '²').replace(/\^3/g, '³');

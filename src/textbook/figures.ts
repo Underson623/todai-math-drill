@@ -148,8 +148,25 @@ export function geom(spec: GeomSpec): string {
   return svg(width, height, spec.alt, out.join(''));
 }
 
+/** 文字の横幅の見積もり。全角は 1 文字分、英数記号は 0.62 文字分 */
+export const textWidth = (text: string, size: number) =>
+  [...text].reduce((n, c) => n + (c.charCodeAt(0) > 0x2e7f ? 1 : 0.62), 0) * size;
+
+/** 図からはみ出すラベルがあれば、切れないように表示範囲を広げる */
 function svg(w: number, h: number, alt: string, body: string): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${esc(alt)}">${body}</svg>`;
+  let left = 0;
+  let right = w;
+  for (const m of body.matchAll(/<text x="([-\d.]+)" y="[-\d.]+"([^>]*)>([^<]*)<\/text>/g)) {
+    const x = Number(m[1]);
+    const size = Number(/font-size="(\d+)"/.exec(m[2]!)?.[1] ?? 11);
+    const anchor = /text-anchor="(\w+)"/.exec(m[2]!)?.[1] ?? 'start';
+    const width = textWidth(m[3]!, size);
+    const start = anchor === 'middle' ? x - width / 2 : anchor === 'end' ? x - width : x;
+    left = Math.min(left, Math.floor(start - 2));
+    right = Math.max(right, Math.ceil(start + width + 2));
+  }
+  const total = right - left;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${left} 0 ${total} ${h}" width="${total}" height="${h}" role="img" aria-label="${esc(alt)}">${body}</svg>`;
 }
 
 export interface PlotSpec {
@@ -158,7 +175,8 @@ export interface PlotSpec {
   /** y = a x² （from〜to は実線で描く範囲） */
   parabolas?: { a: number; from?: number; to?: number; label?: string }[];
   lines?: { m: number; n: number; label?: string; dashed?: boolean }[];
-  points?: { at: Pt; label?: string }[];
+  /** place はラベルを置く向き。省くと右上（右端では左上） */
+  points?: { at: Pt; label?: string; place?: 'ne' | 'nw' | 'se' | 'sw' | 's' }[];
   /** 斜線で塗る多角形 */
   shade?: Pt[];
   /** 破線の長方形（変域の箱） */
@@ -238,8 +256,10 @@ export function plot(spec: PlotSpec): string {
     const [x, y] = p.at;
     out.push(`<circle cx="${sx(x)}" cy="${sy(y)}" r="2.8" fill="currentColor"/>`);
     if (p.label) {
-      const right = sx(x) < W * 0.72;
-      text(sx(x) + (right ? 5 : -5), sy(y) - 5, p.label, right ? 'start' : 'end');
+      const place = p.place ?? (sx(x) < W * 0.72 ? 'ne' : 'nw');
+      const dx = place === 's' ? 0 : place.endsWith('e') ? 5 : -5;
+      const dy = place.startsWith('n') ? -5 : 13;
+      text(sx(x) + dx, sy(y) + dy, p.label, place === 's' ? 'middle' : dx > 0 ? 'start' : 'end');
     }
   }
   return svg(W, H, spec.alt, out.join(''));

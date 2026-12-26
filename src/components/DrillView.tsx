@@ -11,7 +11,7 @@ import {
   Zap,
 } from 'lucide-react';
 import type { ModuleId, Problem } from '../engine/types';
-import { formatDifficultyStars } from '../engine/mathUtils';
+import { formatDifficultyStars, plainExponents } from '../engine/mathUtils';
 import { generateNextProblem, getModuleById } from '../engine/modules';
 import type { ReviewTarget } from '../engine/modules';
 import { gradeAnswer } from '../engine/grader';
@@ -608,7 +608,7 @@ export const DrillView: React.FC<DrillViewProps> = ({
                 </span>
               </div>
               <p className="text-[12px] text-[var(--ink-secondary)] leading-snug line-clamp-3">
-                {problem.technique}
+                {plainExponents(problem.technique)}
               </p>
             </div>
           )}
