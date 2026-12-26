@@ -198,3 +198,79 @@
   max-width: 100%;
   height: auto;
 }
+
+/* 教科書の練習・応用：問題（必要ならスクロール）／計算欄（残り全部）／解答キー */
+.tb-practice {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.tb-work {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.tb-problem {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.tb-memo {
+  /* 3つのボタンが縦に並ぶ高さは必ず確保する */
+  flex: 1 0 clamp(150px, 22dvh, 200px);
+  min-height: 0;
+  overscroll-behavior: contain;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+.tb-expanded .tb-problem {
+  max-height: 36%;
+}
+
+.tb-expanded .tb-memo {
+  flex: 1 1 0;
+}
+
+/* 広げている間、スマホでは解答キーをしまう */
+@media (max-width: 1023px) {
+  .tb-expanded .tb-answer-keys {
+    display: none;
+  }
+}
+
+/* PC と、横向きのスマホは解答キーを右に置く */
+@media (min-width: 1024px), (orientation: landscape) and (max-height: 540px) {
+  .tb-practice {
+    flex-direction: row;
+  }
+
+  .tb-answer {
+    width: min(380px, 44vw);
+    align-self: flex-start;
+    max-height: 100%;
+    overflow-y: auto;
+  }
+}
+
+/* 横向きのスマホ：左右に分けられるように、解く画面だけ外枠を広げる */
+@media (orientation: landscape) and (max-height: 540px) {
+  .app-frame:has(.tb-practice) {
+    max-width: 900px;
+  }
+
+  .tb-answer button {
+    min-height: 40px;
+  }
+
+  .tb-memo {
+    flex-basis: 150px;
+  }
+}

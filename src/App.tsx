@@ -248,7 +248,7 @@ export const App: React.FC = () => {
 
   return (
     <div className="min-h-[100dvh] w-full bg-[var(--bg-surface)] flex justify-center">
-      <div className={`w-full ${view === 'drill' || view === 'result' ? 'max-w-[430px] lg:max-w-[560px]' : 'max-w-[430px] lg:max-w-[1100px]'} min-h-[100dvh] sm:border-x sm:border-[var(--border-subtle)] bg-[var(--bg-surface)]`}>
+      <div className={`app-frame w-full ${view === 'drill' || view === 'result' ? 'max-w-[430px] lg:max-w-[560px]' : 'max-w-[430px] lg:max-w-[1100px]'} min-h-[100dvh] sm:border-x sm:border-[var(--border-subtle)] bg-[var(--bg-surface)]`}>
         {view === 'home' && (
           <HomeView
             progress={shown}

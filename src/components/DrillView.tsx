@@ -644,7 +644,6 @@ export const DrillView: React.FC<DrillViewProps> = ({
       {/* Collapsible Finger Scratchpad */}
       <ScratchpadDrawer
         open={scratchOpen}
-        theme={progress.theme}
         problemKey={`${questionIndex}-${problem.signature}`}
         onClose={() => setScratchOpen(false)}
       />
