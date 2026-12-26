@@ -36,7 +36,7 @@ export const Practice: React.FC<Props> = ({ nextProblem, onRecord }) => {
   const [active, setActive] = useState(0);
   const [grade, setGrade] = useState<(TbGrade & { perField?: TbGrade[] }) | null>(null);
   /** 自動採点できる欄の結果。記述問題は自己採点がそろうまで記録しない */
-  const [done, setDone] = useState<{ auto: boolean; final: boolean | null } | null>(null);
+  const [done, setDone] = useState<{ auto: boolean; final: boolean | null; skipped?: boolean } | null>(null);
   const [hints, setHints] = useState(0);
   const [checks, setChecks] = useState<boolean[]>([]);
   const topRef = useRef<HTMLDivElement>(null);
@@ -61,7 +61,7 @@ export const Practice: React.FC<Props> = ({ nextProblem, onRecord }) => {
 
   const finish = useCallback(
     (correct: boolean) => {
-      setDone((d) => ({ auto: d?.auto ?? correct, final: correct }));
+      setDone((d) => ({ ...d, auto: d?.auto ?? correct, final: correct }));
       onRecord(problem, correct);
     },
     [onRecord, problem],
@@ -117,7 +117,7 @@ export const Practice: React.FC<Props> = ({ nextProblem, onRecord }) => {
 
   const reveal = () => {
     setGrade(null);
-    if (proof) setDone({ auto: false, final: null });
+    if (proof) setDone({ auto: false, final: null, skipped: true });
     else finish(false);
   };
 
@@ -160,7 +160,7 @@ export const Practice: React.FC<Props> = ({ nextProblem, onRecord }) => {
   });
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col lg:flex-row lg:gap-4 lg:px-4">
+    <div className="tb-text flex-1 min-h-0 flex flex-col lg:flex-row lg:gap-4 lg:px-4">
       <div ref={topRef} className="flex-1 min-h-0 overflow-y-auto px-4 lg:px-0 py-3 space-y-3">
         <Card className="space-y-3">
           <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -323,14 +323,21 @@ export const Practice: React.FC<Props> = ({ nextProblem, onRecord }) => {
                     </span>
                   </label>
                 ))}
-                {fields.length > 0 && !done.auto && (
+                {fields.length > 0 && !done.auto && done.final === null && (
                   <p className="text-[var(--danger)] font-semibold">
-                    穴埋めに誤りがあるため、記録は×になります。
+                    {done.skipped
+                      ? '穴埋めを答えずに模範解答を開いたため、記録は×になります。'
+                      : '穴埋めに誤りがあるため、記録は×になります。'}
                   </p>
                 )}
                 {done.final === null ? (
                   <div className="flex gap-2">
-                    <button type="button" className={`flex-1 ${primaryButton}`} onClick={() => finish(done.auto || fields.length === 0)}>
+                    <button
+                      type="button"
+                      className={`flex-1 ${primaryButton}`}
+                      disabled={fields.length > 0 && !done.auto}
+                      onClick={() => finish(true)}
+                    >
                       ○ 書けた
                     </button>
                     <button type="button" className={`flex-1 ${secondaryButton}`} onClick={() => finish(false)}>
@@ -362,7 +369,7 @@ export const Practice: React.FC<Props> = ({ nextProblem, onRecord }) => {
           <TbKeypad
             withLetters={field.type === 'expr'}
             canSubmit={canSubmit}
-            submitLabel={filled ? '決定' : '次の欄'}
+            submitLabel={filled || fields.length === 1 ? '決定' : '次の欄'}
             onToken={(t) => edit((v) => v + t)}
             onBackspace={() => edit((v) => v.slice(0, -1))}
             onClear={() => edit(() => '')}

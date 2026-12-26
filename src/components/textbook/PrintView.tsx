@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Printer } from 'lucide-react';
 import type { PersistedProgress } from '../../storage/progressStore';
-import { difficultyLabel } from '../../textbook/label';
+import { difficultyLabel, difficultyRange } from '../../textbook/label';
 import { PRINT_PLAN, roleOf } from '../../textbook/print';
 import type { Role, Variant } from '../../textbook/print';
 import { getUnit } from '../../textbook/registry';
@@ -189,6 +189,7 @@ const Sheet: React.FC<{
       <span>
         {print.date}　{VARIANT_LABEL[print.variant]}（目安 {PRINT_PLAN[print.variant].minutes}）
       </span>
+      <span className="pr-range">全体難易度 {difficultyRange(print.items.map((i) => i.problem.difficulty))}</span>
     </div>
     <div className="pr-body">{children}</div>
     <div className="pr-foot">
@@ -347,6 +348,7 @@ const AnswerSheets: React.FC<{ print: PrintRecord; unit: UnitDef }> = ({ print, 
       <section className="pr-sheet pr-measure" aria-hidden="true">
         <div className="pr-head">
           <b>測定用</b>
+          <span className="pr-range">全体難易度</span>
         </div>
         <div className="pr-body">
           <div ref={measure}>

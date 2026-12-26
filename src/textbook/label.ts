@@ -11,3 +11,11 @@ const BANDS: Record<DifficultyLevel, string> = {
 
 /** 例: ★★☆☆☆｜中学応用・高校入試標準 */
 export const difficultyLabel = (d: DifficultyLevel) => `${formatDifficultyStars(d)}｜${BANDS[d]}`;
+
+/** 例: ★☆☆☆☆〜★★★☆☆｜中学基礎〜高校標準 */
+export function difficultyRange(levels: DifficultyLevel[]): string {
+  const low = Math.min(...levels) as DifficultyLevel;
+  const high = Math.max(...levels) as DifficultyLevel;
+  if (low === high) return difficultyLabel(low);
+  return `${formatDifficultyStars(low)}〜${formatDifficultyStars(high)}｜${BANDS[low]}〜${BANDS[high]}`;
+}

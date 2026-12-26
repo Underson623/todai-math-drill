@@ -93,8 +93,11 @@ export function composePrint(
   const unit = currentUnit(state);
   const used = new Set<string>();
   const items: PrintItem[] = [];
-  const add = (role: Role, problem: TbProblem | null) => {
-    if (problem) items.push({ id: `${role}-${items.length + 1}`, problem, result: null });
+  const add = (role: Role, problem: TbProblem | null, reviewKey?: string) => {
+    if (problem) {
+      const id = `${role}-${items.length + 1}`;
+      items.push({ id, problem, result: null, ...(reviewKey ? { reviewKey } : {}) });
+    }
     return !!problem;
   };
 
@@ -105,7 +108,7 @@ export function composePrint(
     const p = fromReview(entry, `${seed}-review-${reviews}`);
     if (!p || isProof(p) || used.has(p.key)) continue;
     used.add(p.key);
-    add('review', p);
+    add('review', p, entry.key);
     reviews += 1;
   }
 

@@ -172,7 +172,8 @@
 
 .math-sup {
   font-size: 0.68em;
-  vertical-align: super;
+  /* 持ち上げは preflight の top:-0.5em に任せる。super を重ねると行内表示で指数が浮く */
+  vertical-align: baseline;
   line-height: 0;
   margin-left: 0.03em;
 }
@@ -185,6 +186,11 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* 教科書の画面では数式を行内で折り返す */
+.tb-text .math-inline {
+  display: inline;
 }
 
 /* 教科書の図 */

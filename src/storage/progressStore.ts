@@ -259,10 +259,15 @@ export function recordTextbookAttempt(
   problem: TbProblem,
   isCorrect: boolean,
   now: Date = new Date(),
+  /** 復習として出題したときの予定。代わりの問題で解き直しても、この予定が進む・戻る */
+  reviewKey?: string,
 ): PersistedProgress {
   const next = countAnswer(state, isCorrect, now);
   const today = getLocalDateString(now);
-  let reviews = applyReview(
+  const scheduled = state.textbook.reviews.find((r) => r.key === reviewKey);
+  let reviews = scheduled
+    ? applyReview(state.textbook.reviews, scheduled, isCorrect, today)
+    : applyReview(
     state.textbook.reviews,
     {
       key: `tb:${problem.sourceId}`,
@@ -274,7 +279,7 @@ export function recordTextbookAttempt(
     today,
   );
   // 同じ型のドリルで間違えた予定は、教科書側で解き直せたら進める
-  if (isCorrect && problem.drill && reviews.some((r) => r.key === `drill:${problem.drill}`)) {
+  if (!scheduled && isCorrect && problem.drill && reviews.some((r) => r.key === `drill:${problem.drill}`)) {
     const entry = reviews.find((r) => r.key === `drill:${problem.drill}`)!;
     reviews = applyReview(reviews, entry, true, today);
   }
@@ -301,7 +306,7 @@ export function recordPrintResults(
   const items = record.items.map((item) => {
     const result = results[item.id];
     if (item.result !== null || result === undefined) return item;
-    next = recordTextbookAttempt(next, item.problem, result, now);
+    next = recordTextbookAttempt(next, item.problem, result, now, item.reviewKey);
     return { ...item, result };
   });
   const enteredOn = getLocalDateString(now);
