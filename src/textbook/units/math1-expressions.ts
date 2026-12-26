@@ -1,5 +1,5 @@
 import type { UnitDef } from '../types';
-import { choice, expr, gcd, nonZero, pick, quad, range, set, surd, term, tex, val } from '../lib';
+import { choice, expr, gcd, nonZero, pick, quad, range, set, surd, term, tex, val, times } from '../lib';
 
 const lin = (a: number, b: number, v = 'x') => `(${a === 1 ? '' : a}${v}${b < 0 ? '-' : '+'}${Math.abs(b)})`;
 const shown = (a: number, b: number) => `(${a === 1 ? '' : a}x ${term(b, '')})`;
@@ -79,8 +79,8 @@ const unit: UnitDef = {
           fields: [expr('因数分解', `${lin(a, b)}${lin(c, d)}`, 'factored', 2)],
           hints: [`$x^2$ の係数 $${a * c}$ と定数項 $${b * d}$ の分け方を試す。`, '斜めにかけた2つの積の和が、$x$ の係数になる組を選ぶ。'],
           solution: [
-            `$x^2$ の係数は $${a} \\times ${c}$、定数項は $${b < 0 ? `(${b})` : b} \\times ${d < 0 ? `(${d})` : d}$ に分ける。`,
-            `たすきの和は $${a} \\times ${d < 0 ? `(${d})` : d} + ${b < 0 ? `(${b})` : b} \\times ${c} = ${a * d + b * c}$ で、$x$ の係数に一致する。`,
+            `$x^2$ の係数は $${a}$ と $${c}$ の積、定数項は $${b}$ と $${d}$ の積に分ける。`,
+            `たすきの和は $${times(a, d < 0 ? `(${d})` : d)} + ${times(b < 0 ? `(${b})` : b, c)} = ${a * d + b * c}$ で、$x$ の係数に一致する。`,
             `$${shown(a, b)}${shown(c, d)}$`,
           ],
           params: { a: a * c, b: a * d + b * c, c: b * d },
@@ -145,8 +145,8 @@ const unit: UnitDef = {
           solution: [
             `$x + y = 2${rt(p)}$、$xy = ${p - q}$`,
             cube
-              ? `$(x+y)^3 - 3xy(x+y) = (2${rt(p)})^3 - 3 \\times ${p - q} \\times 2${rt(p)}$`
-              : `$(x+y)^2 - 2xy = (2${rt(p)})^2 - 2 \\times ${p - q}$`,
+              ? `$(x+y)^3 - 3xy(x+y) = (2${rt(p)})^3 - ${times(3, p - q, `2${rt(p)}`)}$`
+              : `$(x+y)^2 - 2xy = (2${rt(p)})^2 - ${times(2, p - q)}$`,
             `よって $${cube ? 'x^3 + y^3' : 'x^2 + y^2'} = ${tex(value)}$`,
           ],
           params: { p, q, cube: cube ? 1 : 0 },

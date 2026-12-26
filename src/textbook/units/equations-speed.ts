@@ -99,7 +99,7 @@ const unit: UnitDef = {
           hints: ['$y$ の係数の符号が逆なので、そろえて足す。', '消したい文字の係数の絶対値を、何倍かしてそろえる。'],
           solution: [
             how,
-            reducedA === 1 ? `$x = ${x}$` : `$${reducedA}x = ${reducedE}$ より $x = ${x}$`,
+            reducedA === 1 || reducedE === 0 ? `$x = ${x}$` : `$${reducedA}x = ${reducedE}$ より $x = ${x}$`,
             `1つ目の式に代入して $y = ${y}$`,
             `よって $x = ${x}$、$y = ${y}$`,
           ],
@@ -127,7 +127,7 @@ const unit: UnitDef = {
           hints: ['1つ目の右辺をかっこに入れて代入する。', '$x$ だけの方程式になったら解き、1つ目の式に戻して $y$ を出す。'],
           solution: [
             `$${a === 1 ? '' : a}x ${b < 0 ? '-' : '+'} ${Math.abs(b) === 1 ? '' : Math.abs(b)}(${linear(m, k)}) = ${e}$`,
-            a + b * m === 1
+            a + b * m === 1 || e === b * k
               ? `整理して $x = ${x}$`
               : `整理して $${a + b * m === -1 ? '-' : a + b * m}x = ${e - b * k}$ より $x = ${x}$`,
             `1つ目の式に代入して $y = ${y}$`,

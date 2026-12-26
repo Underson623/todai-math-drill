@@ -1,5 +1,5 @@
 import type { UnitDef } from '../types';
-import { choice, pick, range, val } from '../lib';
+import { choice, pick, range, val, equals, times } from '../lib';
 
 const CHECK = [
   '1行目で文字が整数（自然数）であることを宣言した',
@@ -82,7 +82,7 @@ const unit: UnitDef = {
       make: (rng) => {
         const d = range(rng, 3, 9);
         const r = range(rng, 1, d - 1);
-        const options = [`${d}n + ${r}`, `${r}n + ${d}`, `${d}(n + ${r})`, `n + ${r}`];
+        const options = [`${d}n + ${r}`, `${r === 1 ? '' : r}n + ${d}`, `${d}(n + ${r})`, `n + ${r}`];
         return {
           prompt: `$n$ を整数とする。$${d}$ で割ると $${r}$ 余る整数を表す式を選べ。`,
           fields: [choice('式', options, `${d}n + ${r}`)],
@@ -107,7 +107,7 @@ const unit: UnitDef = {
           prompt: `$${d}$ で割ると $${r}$ 余る整数 $A$ と、$${s}$ 余る整数 $B$ がある。${product ? '積 $AB$' : '和 $A + B$'} を $${d}$ で割った余りを求めよ。`,
           fields: [val('余り', value)],
           hints: [`$A = ${d}m + ${r}$、$B = ${d}n + ${s}$ と置く。`, '計算結果を「割る数 $\\times$ 整数 $+$ 余り」の形にする。余りは割る数より小さい。'],
-          solution: [`$${d}$ でくくれない定数の部分は $${product ? `${r} \\times ${s} = ${r * s}` : `${r} + ${s} = ${r + s}`}$`, `これを $${d}$ で割った余りは $${value}$`],
+          solution: [`$${d}$ でくくれない定数の部分は $${product ? equals(times(r, s), r * s) : `${r} + ${s} = ${r + s}`}$`, `これを $${d}$ で割った余りは $${value}$`],
           params: { d, r, s, product: product ? 1 : 0 },
         };
       },

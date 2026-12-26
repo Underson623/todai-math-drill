@@ -1,5 +1,5 @@
 import type { UnitDef } from '../types';
-import { expr, geom, nonZero, paren, pick, quad, range, term, val } from '../lib';
+import { expr, geom, nonZero, paren, pick, quad, range, term, val, times } from '../lib';
 
 const sq = (k: number) => `(x ${term(k, '')})^2`;
 /** 検算・採点用の式（MathText ではなく式パーサ向け） */
@@ -149,7 +149,7 @@ const unit: UnitDef = {
           hints: ['$(x+y)^2$ を展開した式を使う。', '$x + y$ と $xy$ の値だけで表せる形に直す。$x, y$ そのものは求めなくてよい。'],
           solution: [
             useDiff ? '$(x-y)^2 = (x+y)^2 - 4xy$' : '$x^2 + y^2 = (x+y)^2 - 2xy$',
-            `$= ${s < 0 ? `(${s})` : s}^2 - ${useDiff ? 4 : 2} \\times ${pr < 0 ? `(${pr})` : pr} = ${value}$`,
+            `$= ${s < 0 ? `(${s})` : s}^2 - ${times(useDiff ? 4 : 2, pr < 0 ? `(${pr})` : pr)} = ${value}$`,
           ],
           params: { s, pr, diff: useDiff ? 1 : 0 },
         };

@@ -269,12 +269,14 @@ export function recordTextbookAttempt(
   now: Date = new Date(),
   /** 復習として出題したときの予定。代わりの問題で解き直しても、この予定が進む・戻る */
   reviewKey?: string,
+  /** 紙のプリントの結果なら、その printLog のキー */
+  printKey?: string,
 ): PersistedProgress {
   const next = countAnswer(state, isCorrect, now);
   const today = getLocalDateString(now);
   const scheduled = state.textbook.reviews.find((r) => r.key === reviewKey);
   let reviews = scheduled
-    ? applyReview(state.textbook.reviews, scheduled, isCorrect, today)
+    ? applyReview(state.textbook.reviews, scheduled, isCorrect, today, undefined, printKey)
     : applyReview(
     state.textbook.reviews,
     {
@@ -285,6 +287,8 @@ export function recordTextbookAttempt(
     },
     isCorrect,
     today,
+    undefined,
+    printKey,
   );
   // 同じ型のドリルで間違えた予定は、教科書側で解き直せたら進める
   if (!scheduled && isCorrect && problem.drill && reviews.some((r) => r.key === `drill:${problem.drill}`)) {
@@ -316,9 +320,10 @@ export function recordPrintResults(
   const items = record.items.map((item) => {
     const result = results[item.id];
     if (item.result !== null || result === undefined) return item;
-    next = recordTextbookAttempt(next, item.problem, result, now, item.reviewKey);
+    const printKey = `${printId}|${item.id}`;
+    next = recordTextbookAttempt(next, item.problem, result, now, item.reviewKey, printKey);
     const { unitId, level } = item.problem;
-    printLog[`${printId}|${item.id}`] = { unitId, level, correct: result, date: getLocalDateString(now), at };
+    printLog[printKey] = { unitId, level, correct: result, date: getLocalDateString(now), at };
     return { ...item, result, at };
   });
   const enteredOn = getLocalDateString(now);

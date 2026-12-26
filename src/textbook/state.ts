@@ -15,6 +15,8 @@ export interface ReviewEntry {
   done?: boolean;
   /** 最後に変化した時刻（統合では新しい方を採る） */
   updated: string;
+  /** この予定がプリントの誤答だけで入った場合の解答（printLog のキー）。ほかの理由があれば持たない */
+  printOrigins?: string[];
 }
 
 export interface UnitStat {
@@ -98,13 +100,23 @@ export function applyReview(
   correct: boolean,
   today: string,
   updated: string = new Date().toISOString(),
+  /** 紙のプリントの誤答なら、その printLog のキー */
+  printKey?: string,
 ): ReviewEntry[] {
   const existing = reviews.find((r) => r.key === source.key);
   const others = reviews.filter((r) => r.key !== source.key);
   if (!correct) {
     const { key, sourceId, unitId, label } = source;
+    const active = existing?.done ? undefined : existing;
+    const printOrigins =
+      printKey && (!active || active.printOrigins)
+        ? [...new Set([...(active?.printOrigins ?? []), printKey])]
+        : undefined;
     return [
-      { key, sourceId, unitId, label, missedOn: today, stage: 0 as const, due: addDays(today, 3), updated },
+      {
+        ...{ key, sourceId, unitId, label, missedOn: today, stage: 0 as const, due: addDays(today, 3), updated },
+        ...(printOrigins ? { printOrigins } : {}),
+      },
       ...others,
     ].slice(0, MAX_REVIEWS);
   }

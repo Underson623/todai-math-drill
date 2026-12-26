@@ -1,5 +1,5 @@
 import type { UnitDef } from '../types';
-import { frac, gcd, grid, pick, range, tex, val } from '../lib';
+import { frac, gcd, grid, pick, range, tex, val, times } from '../lib';
 
 /** 36通りのうち c 通りの確率。約分できるときだけ約分後を書く */
 const prob36 = (c: number) =>
@@ -127,7 +127,7 @@ const unit: UnitDef = {
           fields: [val('確率', frac(fav, total))],
           hints: ['2回目の玉の総数がいくつかを考える。', '「1個目の選び方 $\\times$ 2個目の選び方」で、全体と条件に合う場合を数える。'],
           solution: [
-            `全部で $${n} \\times ${back ? n : n - 1}$ 通り、あてはまるのは $${r} \\times ${w}$ 通り。`,
+            `全部で $${times(n, back ? n : n - 1)}$ 通り、あてはまるのは $${times(r, w)}$ 通り。`,
             `確率は $\\frac{${fav}}{${total}}${gcd(fav, total) > 1 ? ` = ${tex(frac(fav, total))}` : ''}$`,
           ],
           params: { r, w, back: back ? 1 : 0 },
@@ -243,7 +243,11 @@ const unit: UnitDef = {
       prompt: '大小2個のさいころの目を $a, b$ とするとき、2次方程式 $x^2 - ax + b = 0$ が整数の解をもつ確率を求めよ。',
       fields: [val('確率', frac(7, 36))],
       hints: ['解を $p, q$ とすると $a = p + q$、$b = pq$。', '$1 \\leqq p + q \\leqq 6$、$1 \\leqq pq \\leqq 6$ となる正の整数の組を調べる。'],
-      solution: ['$(p,q) = (1,1),(1,2),(1,3),(1,4),(1,5),(2,2),(2,3)$', '$\\frac{7}{36}$'],
+      solution: [
+        '2つの解を $p, q$（$p \\leqq q$）とすると $a = p + q$、$b = pq$。片方の解が整数ならもう片方も整数で、$a, b > 0$ なのでどちらも正。',
+        '$a, b$ はさいころの目なので $p + q \\leqq 6$、$pq \\leqq 6$。あてはまるのは $(p,q) = (1,1),(1,2),(1,3),(1,4),(1,5),(2,2),(2,3)$ の7組で、$(a,b)$ はそれぞれ1通り。',
+        '$\\frac{7}{36}$',
+      ],
       params: {},
     },
   ],

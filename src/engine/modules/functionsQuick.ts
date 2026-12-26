@@ -154,7 +154,7 @@ function generateQuadRoc(rng: Rng): Problem {
     expected: { kind: 'radical', value: roc },
     answerDisplay: `$${formatRadicalLatex(roc)}$`,
     keypadMode: 'numeric',
-    technique: `公式 a(p + q) = (${aDen === 1 ? aNum : `${aNum}/${aDen}`}) × (${p} + ${q}) で即答`,
+    technique: `公式 a(p + q) = (${aDen === 1 ? aNum : `${aNum}/${aDen}`}) × (${p} + ${q < 0 ? `(${q})` : q}) で即答`,
   };
 }
 

@@ -1,5 +1,5 @@
 import type { UnitDef } from '../types';
-import { geom, pick, range, root, surd, tex, val, sgn } from '../lib';
+import { geom, pick, range, root, surd, tex, val, sgn, times } from '../lib';
 
 const BASE = [2, 3, 5, 6, 7] as const;
 
@@ -124,7 +124,7 @@ const unit: UnitDef = {
           prompt: `$(\\sqrt{${r}} + ${a})(\\sqrt{${r}} ${bt})$ を計算せよ。`,
           fields: [val('値', answer)],
           hints: ['乗法公式を使う。$(\\sqrt{a})^2 = a$。', '$(x+a)(x+b)$ の形。根号の項どうし、整数の項どうしをまとめる。'],
-          solution: [`$${r} + (${a} ${bt})\\sqrt{${r}} + ${a} \\times ${sgn(b)}$`, `$= ${tex(answer)}$`],
+          solution: [`$${r} + (${a} ${bt})\\sqrt{${r}} + ${times(a, sgn(b))}$`, `$= ${tex(answer)}$`],
           params: { r, a, b },
         };
       },
