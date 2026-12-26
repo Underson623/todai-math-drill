@@ -159,6 +159,24 @@ const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 
 const isObj = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 
+const strings = (v: unknown) => Array.isArray(v) && v.every((x) => typeof x === 'string');
+
+function validPrint(p: unknown): boolean {
+  if (!isObj(p) || !Array.isArray(p.items)) return false;
+  if (![p.id, p.date, p.variant, p.unitId].every((v) => typeof v === 'string')) return false;
+  return p.items.every((item) => {
+    if (!isObj(item) || typeof item.id !== 'string' || !isObj(item.problem)) return false;
+    const q = item.problem;
+    const texts = [q.key, q.unitId, q.sourceId, q.title, q.level, q.prompt];
+    if (!texts.every((v) => typeof v === 'string')) return false;
+    if (![1, 2, 3, 4, 5].includes(q.difficulty as number)) return false;
+    if (q.proof !== undefined) {
+      if (!isObj(q.proof) || !strings(q.proof.model) || !strings(q.proof.checklist)) return false;
+    }
+    return strings(q.hints) && strings(q.solution) && Array.isArray(q.fields) && q.fields.every(isObj);
+  });
+}
+
 /** 保存データを安全に読み込む。壊れた要素は捨てて残りを生かす */
 export function parseTextbookState(raw: unknown): TextbookState {
   const state = createTextbookState();
@@ -180,12 +198,16 @@ export function parseTextbookState(raw: unknown): TextbookState {
   }
   if (Array.isArray(raw.reviews)) {
     state.reviews = (raw.reviews as ReviewEntry[])
-      .filter((r) => isObj(r) && typeof r.key === 'string' && typeof r.due === 'string')
+      .filter(
+        (r) =>
+          isObj(r) &&
+          [r.key, r.sourceId, r.label, r.missedOn, r.due].every((v) => typeof v === 'string'),
+      )
       .slice(0, MAX_REVIEWS);
   }
   if (Array.isArray(raw.prints)) {
     state.prints = (raw.prints as PrintRecord[])
-      .filter((p) => isObj(p) && typeof p.id === 'string' && Array.isArray(p.items))
+      .filter(validPrint)
       .slice(0, MAX_PRINTS);
   }
   if (isObj(raw.resolved)) {

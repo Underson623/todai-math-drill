@@ -17,7 +17,8 @@ import type { ReviewTarget } from '../engine/modules';
 import { gradeAnswer } from '../engine/grader';
 import type { GradeResult } from '../engine/grader';
 import type { DrillMode, PersistedProgress } from '../storage/progressStore';
-import { formatTimerClock } from '../storage/progressStore';
+import { formatTimerClock, getLocalDateString } from '../storage/progressStore';
+import { dueReviews } from '../textbook/state';
 import { MathText, renderRawMathPreview } from './MathText';
 import { MathKeypad } from './MathKeypad';
 import { ScratchpadDrawer } from './ScratchpadDrawer';
@@ -45,6 +46,8 @@ interface DrillViewProps {
   onToggleAutoAdvance: () => void;
   onFinish: (payload: SessionFinishPayload) => void;
   onExit: () => void;
+  /** 指定したパターンだけを出題する（教科書の単元から飛んだとき） */
+  patternKeys?: string[];
 }
 
 const TIMED_LIMIT_MS: Partial<Record<DrillMode, number>> = {
@@ -82,11 +85,12 @@ export const DrillView: React.FC<DrillViewProps> = ({
   onToggleAutoAdvance,
   onFinish,
   onExit,
+  patternKeys,
 }) => {
   const buildGeneratorArgs = useCallback(
     (recentSigs: string[]) => {
       if (mode !== 'revenge') {
-        return { moduleIds, recentSignatures: recentSigs };
+        return { moduleIds, recentSignatures: recentSigs, patternKeys };
       }
       const reviewTargets: ReviewTarget[] = [];
       const counts = new Map<string, ReviewTarget>();
@@ -108,6 +112,11 @@ export const DrillView: React.FC<DrillViewProps> = ({
           weight: (prev?.weight ?? 0) + Math.min(miss.misses, 5),
         });
       }
+      for (const due of dueReviews(progress.textbook.reviews, getLocalDateString())) {
+        if (!due.key.startsWith('drill:')) continue;
+        const prev = counts.get(due.sourceId);
+        if (prev) counts.set(due.sourceId, { ...prev, weight: (prev.weight ?? 0) + 4 });
+      }
       reviewTargets.push(...counts.values());
 
       const moduleWeights: Partial<Record<ModuleId, number>> = {};
@@ -128,7 +137,7 @@ export const DrillView: React.FC<DrillViewProps> = ({
         moduleWeights,
       };
     },
-    [mode, moduleIds, progress.moduleStats, progress.patternMisses, progress.reviewQueue],
+    [mode, moduleIds, patternKeys, progress.moduleStats, progress.patternMisses, progress.reviewQueue, progress.textbook.reviews],
   );
 
   const [problem, setProblem] = useState<Problem>(() =>
@@ -340,6 +349,9 @@ export const DrillView: React.FC<DrillViewProps> = ({
       } else if (e.key === '^') {
         e.preventDefault();
         handleToken('²');
+      } else if (e.key === 'p' || e.key === 'P') {
+        e.preventDefault();
+        handleToken('±');
       } else if (e.key === 'r' || e.key === 'R') {
         e.preventDefault();
         handleToken('√');
@@ -608,6 +620,10 @@ export const DrillView: React.FC<DrillViewProps> = ({
           )}
         </div>
       </main>
+
+      <p className="hidden lg:block shrink-0 text-center text-[12px] text-[var(--ink-muted)] pb-1">
+        キーボード：数字・- ・/（分数）／ r＝√ ／ p＝± ／ Enter＝決定・次へ ／ Tab＝欄の移動
+      </p>
 
       {/* Bottom Fixed One-Handed Keypad */}
       <footer className="shrink-0 px-3 pb-2 safe-bottom bg-[var(--bg-surface)]">

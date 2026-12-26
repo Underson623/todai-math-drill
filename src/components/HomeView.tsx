@@ -19,7 +19,8 @@ import {
   PHASE1_ROADMAP,
 } from '../engine/modules';
 import type { DrillMode, MasteryRank, PersistedProgress } from '../storage/progressStore';
-import { formatDurationMs, getMasteryRank } from '../storage/progressStore';
+import { formatDurationMs, getLocalDateString, getMasteryRank } from '../storage/progressStore';
+import { dueReviews } from '../textbook/state';
 
 interface HomeViewProps {
   progress: PersistedProgress;
@@ -32,6 +33,8 @@ interface HomeViewProps {
   onSetModules: (ids: ModuleId[]) => void;
   onStartRecommended: () => void;
   onStartSelected: () => void;
+  textbook: React.ReactNode;
+  onSelectTab: (tab: 'drill' | 'textbook') => void;
 }
 
 const RANK_STYLE: Record<MasteryRank, string> = {
@@ -65,8 +68,14 @@ export const HomeView: React.FC<HomeViewProps> = ({
   onSetModules,
   onStartRecommended,
   onStartSelected,
+  textbook,
+  onSelectTab,
 }) => {
-  const reviewCount = progress.reviewQueue.length;
+  const tab = progress.textbook.homeTab;
+  const reviewCount =
+    progress.reviewQueue.length +
+    dueReviews(progress.textbook.reviews, getLocalDateString()).filter((r) => r.key.startsWith('tb:'))
+      .length;
   const canStartSelected = selectedMode === 'revenge' || selectedModules.length > 0;
 
   return (
@@ -108,7 +117,30 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </div>
       </header>
 
-      <main className="flex-1 px-4 pt-3 pb-28 space-y-5">
+      <div className="px-4 pt-3 grid grid-cols-2 gap-1" role="tablist" aria-label="学習モード">
+        {(['drill', 'textbook'] as const).map((id) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            onClick={() => onSelectTab(id)}
+            className={`min-h-[46px] rounded-[10px] text-[15px] font-bold ${
+              tab === id
+                ? 'bg-[var(--accent)] text-[var(--on-accent)]'
+                : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)]'
+            }`}
+          >
+            {id === 'drill' ? '計算ドリル' : '教科書'}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'textbook' ? (
+        textbook
+      ) : (
+      <>
+      <main className="flex-1 px-4 pt-3 pb-28 space-y-5 lg:grid lg:grid-cols-2 lg:gap-x-5 lg:items-start lg:content-start lg:space-y-0 lg:gap-y-5">
         {/* Compact daily strip */}
         <section
           aria-label="本日の学習状況"
@@ -320,7 +352,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
       {/* Bottom Sticky Launch Bar (Thumb Zone) */}
       <div className="fixed bottom-0 inset-x-0 z-20 flex justify-center pointer-events-none">
-        <div className="w-full max-w-[430px] pointer-events-auto bg-[var(--bg-surface)]/95 backdrop-blur-xs border-t border-[var(--border-subtle)] px-4 pt-2.5 safe-bottom">
+        <div className="w-full max-w-[430px] lg:max-w-[1100px] pointer-events-auto bg-[var(--bg-surface)]/95 backdrop-blur-xs border-t border-[var(--border-subtle)] px-4 pt-2.5 safe-bottom">
           <button
             type="button"
             disabled={!canStartSelected}
@@ -338,6 +370,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
           </button>
         </div>
       </div>
+      </>
+      )}
     </div>
   );
 };
