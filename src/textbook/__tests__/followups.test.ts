@@ -72,3 +72,26 @@ describe('式の表記', () => {
     expect(Object.fromEntries(found)).toEqual({});
   });
 });
+
+describe('1 を省いた後の式', () => {
+  const statics = UNITS.flatMap((u) => [
+    ...u.examples.flatMap((e) => e.steps),
+    ...u.lessons.flatMap((l) => [l.formula, ...l.why, l.ng, l.ok]),
+  ]);
+  const all = [...generated.flatMap(([source, p]) => lines(p).map((l) => [source, l] as const)), ...statics.map((l) => ['static', l] as const)];
+
+  it('同じ値が「=」で続かない', () => {
+    const bad = all.filter(([, line]) => {
+      const sides = line.split(/\$|、|。/).flatMap((part) => {
+        const s = part.split('=').map((x) => x.trim());
+        return s.slice(1).filter((x, i) => x !== '' && x === s[i]);
+      });
+      return sides.length > 0;
+    });
+    expect(bad.slice(0, 5)).toEqual([]);
+  });
+
+  it('例題と公式にも 1 をかける式がない', () => {
+    expect(statics.filter((l) => /\\times 1(?![\d./^])|(?<![\d./^_{])1 \\times/.test(l))).toEqual([]);
+  });
+});
