@@ -1,6 +1,6 @@
 /** 出題内容の不備（非実数・選択肢の固定・図の食い違い・解説の結び・表記）を多数のシードで守る */
 import { describe, expect, it } from 'vitest';
-import { getModuleById } from '../../engine/modules';
+import { DRILL_MODULES, getModuleById } from '../../engine/modules';
 import { makeRng } from '../rng';
 import { fromBank, fromGenerator, getUnit, problemFromSource, UNITS } from '../registry';
 import { tex, texSet } from '../surd';
@@ -267,5 +267,35 @@ describe('問題文の分数', () => {
       ),
     );
     expect([...new Set(bad)]).toEqual([]);
+  });
+});
+
+describe('指摘された説明文', () => {
+  const unit = (id: string) => getUnit(id)!;
+
+  it('二重根号のヒントは、根号の中の形で和と積を示す', () => {
+    for (const p of many('math1-expressions/double-root')) expect(p.hints.join()).not.toContain('根号の外の数');
+  });
+
+  it('割合のヒントは、1.2 倍を誤りのように書かない', () => {
+    expect(many('ratio/b-up-down', 1)[0]!.hints.join()).not.toContain('ではなく');
+  });
+
+  it('錐の体積の理由は、立方体を分けた形以外にも及ぶ', () => {
+    const lesson = unit('solid').lessons.find((l) => l.title.includes('錐の体積'))!;
+    expect(lesson.why.join()).toContain('円錐');
+  });
+
+  it('円周角の理由は、中心が角の外側にある場合にも触れる', () => {
+    const lesson = unit('circle').lessons.find((l) => l.title.includes('中心角'))!;
+    expect(lesson.why.join()).toContain('外側');
+  });
+
+  it('ドリルの放物線と直線の解き方は、係数をかっこのまま並べない', () => {
+    const pattern = DRILL_MODULES.flatMap((m) => m.patterns).find((x) => x.id === 'parabola-line-intersect')!;
+    for (let i = 0; i < 500; i += 1) {
+      const q = pattern.generate(makeRng(i));
+      expect(q.technique).not.toMatch(/[+\-−]\s*\(\s*[-−]?\d+\s*\)/);
+    }
   });
 });

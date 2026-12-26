@@ -150,3 +150,29 @@ describe('公式の図の語句ラベル', () => {
     expect(bad).toEqual([]);
   });
 });
+
+describe('頂点の座標ラベル', () => {
+  it('放物線との間に余白がある', () => {
+    const svg = UNITS.find((u) => u.id === 'math1-quadratic')!.lessons[0]!.figure!;
+    const m = /<text x="([-\d.]+)" y="([-\d.]+)"([^>]*)>頂点\(2,-1\)<\/text>/.exec(svg)!;
+    const anchor = /text-anchor="(\w+)"/.exec(m[3]!)?.[1] ?? 'start';
+    // 数字とかっこは実際の字幅が狭いので、表示に近い 10px・0.55 で見積もる
+    const width = 2 * 10 + 6 * 5.5;
+    const left = Number(m[1]) - (anchor === 'middle' ? width / 2 : anchor === 'end' ? width : 0);
+    const top = Number(m[2]) - 8;
+    const bottom = Number(m[2]) + 1;
+    let gap = Infinity;
+    // 放物線は polyline で描いている
+    for (const p of svg.matchAll(/<polyline points="([^"]*)"/g)) {
+      const pts = p[1]!.split(' ').map((q) => q.split(',').map(Number) as [number, number]);
+      for (let i = 1; i < pts.length; i++) {
+        for (let k = 0; k <= 20; k++) {
+          const x = pts[i - 1]![0] + ((pts[i]![0] - pts[i - 1]![0]) * k) / 20;
+          const y = pts[i - 1]![1] + ((pts[i]![1] - pts[i - 1]![1]) * k) / 20;
+          gap = Math.min(gap, Math.hypot(Math.max(left - x, 0, x - left - width), Math.max(top - y, 0, y - bottom)));
+        }
+      }
+    }
+    expect(gap).toBeGreaterThanOrEqual(2);
+  });
+});
