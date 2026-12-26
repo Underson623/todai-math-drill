@@ -19,6 +19,8 @@ export interface GeomSpec {
   right?: [string, string, string][];
   /** 線分の中点付近に書く長さなど */
   lengths?: [string, string, string][];
+  /** 点名を置く向き（数学座標）。省くと図の中心から外向き */
+  labelDirs?: Record<string, Pt>;
   /** 点名を表示しない点 */
   hidden?: string[];
   /** 自由な位置のラベル */
@@ -138,8 +140,9 @@ export function geom(spec: GeomSpec): string {
     if (hidden.has(name)) continue;
     const x = sx(at(name));
     const y = sy(at(name));
-    const dx = x - cx;
-    const dy = y - cy;
+    const dir = spec.labelDirs?.[name];
+    const dx = dir ? dir[0] : x - cx;
+    const dy = dir ? -dir[1] : y - cy;
     const len = Math.hypot(dx, dy);
     out.push(`<circle cx="${x}" cy="${y}" r="1.8" fill="currentColor"/>`);
     label(len < 1 ? x + 9 : x + (dx / len) * 11, len < 1 ? y - 9 : y + (dy / len) * 11, name, true);

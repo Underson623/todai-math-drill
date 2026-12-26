@@ -70,3 +70,32 @@ describe('図のラベル', () => {
     }
   });
 });
+
+describe('直方体の頂点ラベル', () => {
+  const solid = UNITS.find((u) => u.id === 'solid')!;
+  const figures = [
+    ...solid.lessons.map((l) => l.figure ?? ''),
+    ...solid.examples.map((e) => e.figure ?? ''),
+    ...solid.bank.map((b) => fromBank(solid, b).figure ?? ''),
+    ...solid.generators.flatMap((g) =>
+      Array.from({ length: 50 }, (_, i) => fromGenerator(solid, g, `v${i}`).figure ?? ''),
+    ),
+  ].filter((svg) => /aria-label="(直方体|立方体)/.test(svg));
+
+  it('辺や対角線の上に重ならない', () => {
+    expect(figures.length).toBeGreaterThan(0);
+    for (const svg of figures) {
+      const lines = [...svg.matchAll(/<line x1="([-\d.]+)" y1="([-\d.]+)" x2="([-\d.]+)" y2="([-\d.]+)"/g)].map(
+        (m) => m.slice(1).map(Number) as [number, number, number, number],
+      );
+      for (const m of svg.matchAll(/<text x="([-\d.]+)" y="([-\d.]+)"[^>]*font-weight="700"[^>]*>([^<]+)<\/text>/g)) {
+        const [x, y] = [Number(m[1]), Number(m[2])];
+        for (const [x1, y1, x2, y2] of lines) {
+          const t = Math.max(0, Math.min(1, ((x - x1) * (x2 - x1) + (y - y1) * (y2 - y1)) / ((x2 - x1) ** 2 + (y2 - y1) ** 2)));
+          const d = Math.hypot(x - x1 - t * (x2 - x1), y - y1 - t * (y2 - y1));
+          expect(d, `ラベル ${m[3]}`).toBeGreaterThan(5);
+        }
+      }
+    }
+  });
+});

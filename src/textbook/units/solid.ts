@@ -2,12 +2,16 @@ import type { UnitDef } from '../types';
 import { frac, geom, pick, range, root, surd, tex, val } from '../lib';
 
 /** 直方体。diagonal のときだけ、内部の対角線 AG と底面の EG を描く */
+/** 外向きに置くと B と H の名前が辺に重なるので、空いている側へ寄せる */
+const BOX_LABELS: Record<string, [number, number]> = { B: [2, -1], H: [1, -2] };
+
 const cuboid = (a: string, b: string, c: string, diagonal = false) =>
   geom({
     points: { E: [0, 0], F: [5, 0], G: [7, 1.6], H: [2, 1.6], A: [0, 4], B: [5, 4], C: [7, 5.6], D: [2, 5.6] },
     segments: ['AB', 'BC', 'CD', 'DA', 'EF', 'FG', 'AE', 'BF', 'CG'],
     dashed: diagonal ? ['EH', 'HG', 'DH', 'AG', 'EG'] : ['EH', 'HG', 'DH'],
     lengths: [['E', 'F', a], ['F', 'G', b], ['A', 'E', c]],
+    labelDirs: BOX_LABELS,
     width: 220,
     alt: diagonal ? '直方体ABCD-EFGHと対角線AG' : '直方体ABCD-EFGH',
   });
@@ -20,6 +24,7 @@ const cubeCorner = (a: string) =>
     segments: ['AB', 'BC', 'CD', 'DA', 'EF', 'FG', 'AE', 'BF', 'CG', 'BD', 'BE'],
     dashed: ['EH', 'HG', 'DH', 'DE'],
     lengths: [['E', 'F', a]],
+    labelDirs: BOX_LABELS,
     width: 210,
     alt: '立方体ABCD-EFGHと、3点B,D,Eを結ぶ三角形',
   });
