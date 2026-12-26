@@ -51,6 +51,19 @@ function renderLineWithMath(line: string): React.ReactNode[] {
   return nodes;
 }
 
+const UNITS = new Set(['cm', 'mm', 'km', 'kg', 'mg', 'mL']);
+
+const SYMBOLS: Record<string, string> = {
+  pi: 'π',
+  ldots: '…',
+  cdots: '⋯',
+  Box: '□',
+  Leftrightarrow: '⇔',
+  div: '÷',
+  alpha: 'α',
+  beta: 'β',
+};
+
 function readBracedGroup(src: string, start: number): { content: string; nextIndex: number } {
   if (src[start] !== '{') {
     return { content: src[start] ?? '', nextIndex: start + 1 };
@@ -79,6 +92,12 @@ function parseLatexNodes(src: string): React.ReactNode[] {
         nodes.push(
           <span key={`sp-${key++}`} className="inline-block w-[0.28em]" aria-hidden="true" />,
         );
+        i += 2;
+        continue;
+      }
+      // Escaped symbols `\%` `\{` `\}`
+      if (src[i + 1] === '%' || src[i + 1] === '{' || src[i + 1] === '}') {
+        nodes.push(<span key={`esc-${key++}`}>{src[i + 1]}</span>);
         i += 2;
         continue;
       }
@@ -133,8 +152,8 @@ function parseLatexNodes(src: string): React.ReactNode[] {
         nodes.push(<span key={`sym-${key++}`}>°</span>);
       } else if (cmd === 'times') {
         nodes.push(<span key={`sym-${key++}`} className="mx-[0.1em]">×</span>);
-      } else if (cmd === 'pi') {
-        nodes.push(<span key={`sym-${key++}`}>π</span>);
+      } else if (cmd in SYMBOLS) {
+        nodes.push(<span key={`sym-${key++}`} className="mx-[0.1em]">{SYMBOLS[cmd]}</span>);
       } else {
         nodes.push(<span key={`cmd-${key++}`}>{cmd}</span>);
       }
@@ -179,18 +198,14 @@ function parseLatexNodes(src: string): React.ReactNode[] {
       continue;
     }
 
-    // Italicize single algebraic variables (keep uppercase geometric names like AB, BD, DC, CAB upright)
+    // 変数の小文字（積 ac, bd も）は斜体。大文字の点名は立体。単位は立体
+    // D は判別式の式（D = …, D > 0）だけ斜体で、点の D は立体
     if (/[a-zA-Z]/.test(ch)) {
       let j = i;
       while (j < src.length && /[a-zA-Z]/.test(src[j]!)) j += 1;
       const word = src.slice(i, j);
-      if (word.length === 1 && /[a-zD]/.test(word)) {
-        nodes.push(
-          <span key={`v-${key++}`} className="math-var">
-            {word}
-          </span>,
-        );
-      } else if (/^[xyabpqmn]+$/.test(word) && word.length <= 2) {
+      const discriminant = word === 'D' && /^\s*(=|>|<|\\geqq|\\leqq|\\ge|\\le)/.test(src.slice(j));
+      if (discriminant || (/^[a-z]{1,4}$/.test(word) && !UNITS.has(word))) {
         nodes.push(
           <span key={`v-${key++}`} className="math-var">
             {word}

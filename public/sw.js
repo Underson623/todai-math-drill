@@ -1,4 +1,7 @@
-const CACHE_NAME = 'math-sprint-v2';
+// 次の2行はビルド時に書き換わる（vite.config.ts）
+const BUILD_ID = 'dev';
+const BUILD_ASSETS = [];
+const CACHE_NAME = `math-sprint-v3-${BUILD_ID}`;
 
 const APP_SHELL_URLS = [
   './',
@@ -14,7 +17,12 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => cache.addAll(APP_SHELL_URLS))
+      // ブラウザの HTTP キャッシュに残った古い index.html を取り込まない
+      .then((cache) =>
+        cache.addAll(
+          [...APP_SHELL_URLS, ...BUILD_ASSETS].map((url) => new Request(url, { cache: 'reload' })),
+        ),
+      )
       .then(() => self.skipWaiting()),
   );
 });
@@ -53,7 +61,7 @@ self.addEventListener('fetch', (event) => {
   }
 
   event.respondWith(
-    caches.match(request).then((cached) => {
+    caches.match(request, { ignoreVary: true }).then((cached) => {
       if (cached) {
         fetch(request)
           .then((response) => {

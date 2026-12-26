@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ModuleId, Problem } from './engine/types';
 import { ALL_MODULE_IDS, PHASE0_PRIORITY_MODULE_IDS } from './engine/modules';
 import type { DrillMode, PersistedProgress } from './storage/progressStore';
@@ -14,13 +14,30 @@ import { DrillView } from './components/DrillView';
 import type { SessionFinishPayload } from './components/DrillView';
 import { ResultView } from './components/ResultView';
 import { StatsView } from './components/StatsView';
+import { TextbookHome } from './components/textbook/TextbookHome';
+import { UnitView } from './components/textbook/UnitView';
+import type { UnitTab } from './components/textbook/UnitView';
+import { Practice } from './components/textbook/Practice';
+import { Header } from './components/textbook/shared';
+import { buildExport, combineProgress, importData } from './storage/sync';
+import { getLocalDateString, recordPrintResults, recordTextbookAttempt } from './storage/progressStore';
+import { PrintView } from './components/textbook/PrintView';
+import { composePrint } from './textbook/print';
+import type { Variant } from './textbook/print';
+import { getUnit, problemFromSource } from './textbook/registry';
+import { randomSeed } from './textbook/rng';
+import { emptyUnitStat, MAX_PRINTS } from './textbook/state';
+import type { ReviewEntry, TextbookState } from './textbook/state';
+import type { TbProblem } from './textbook/types';
 
-type AppView = 'home' | 'drill' | 'result' | 'stats';
+type AppView = 'home' | 'drill' | 'result' | 'stats' | 'unit' | 'review' | 'print';
 
 interface ActiveDrillConfig {
   mode: DrillMode;
   moduleIds: ModuleId[];
   sessionKey: number;
+  patternKeys?: string[];
+  returnTo: 'home' | 'unit';
 }
 
 export const App: React.FC = () => {
@@ -35,6 +52,17 @@ export const App: React.FC = () => {
     payload: SessionFinishPayload;
     isNewBest: boolean;
   } | null>(null);
+
+  const [unitId, setUnitId] = useState<string | null>(null);
+  const [unitTab, setUnitTab] = useState<UnitTab>('lesson');
+  const [review, setReview] = useState<ReviewEntry | null>(null);
+  // 画面表示は、読み込んだ他端末の集計を合わせた値にする
+  const shown = useMemo(() => combineProgress(progress), [progress]);
+  const unit = unitId ? getUnit(unitId) : undefined;
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [view, unitId, unitTab]);
 
   useEffect(() => {
     saveProgress(progress);
@@ -61,7 +89,12 @@ export const App: React.FC = () => {
     );
   }, []);
 
-  const launchDrill = useCallback((mode: DrillMode, moduleIds: ModuleId[]) => {
+  const launchDrill = useCallback((
+    mode: DrillMode,
+    moduleIds: ModuleId[],
+    patternKeys?: string[],
+    returnTo: 'home' | 'unit' = 'home',
+  ) => {
     const resolvedModules =
       mode === 'revenge'
         ? [...ALL_MODULE_IDS]
@@ -72,6 +105,8 @@ export const App: React.FC = () => {
       mode,
       moduleIds: resolvedModules,
       sessionKey: Date.now(),
+      patternKeys,
+      returnTo,
     });
     setView('drill');
   }, []);
@@ -96,7 +131,7 @@ export const App: React.FC = () => {
       const isNewBest =
         payload.completedSprint10 &&
         payload.records.length === 10 &&
-        (progress.bestSprint10Ms === null || payload.totalElapsedMs < progress.bestSprint10Ms);
+        (shown.bestSprint10Ms === null || payload.totalElapsedMs < shown.bestSprint10Ms);
 
       if (payload.completedSprint10 && payload.records.length === 10) {
         setProgress((prev) => recordSprint10Best(prev, payload.totalElapsedMs));
@@ -104,7 +139,7 @@ export const App: React.FC = () => {
       setLastResult({ payload, isNewBest });
       setView('result');
     },
-    [progress.bestSprint10Ms],
+    [shown.bestSprint10Ms],
   );
 
   const handleRetry = useCallback(() => {
@@ -112,19 +147,124 @@ export const App: React.FC = () => {
       setView('home');
       return;
     }
-    launchDrill(activeDrill.mode, activeDrill.moduleIds);
+    launchDrill(activeDrill.mode, activeDrill.moduleIds, activeDrill.patternKeys, activeDrill.returnTo);
   }, [activeDrill, launchDrill]);
 
   const handleResetAll = useCallback(() => {
     setProgress((prev) => createInitialProgress(prev.theme));
   }, []);
 
+  const updateTextbook = useCallback((fn: (t: TextbookState) => TextbookState) => {
+    setProgress((prev) => {
+      const textbook = fn(prev.textbook);
+      return textbook === prev.textbook ? prev : { ...prev, textbook };
+    });
+  }, []);
+
+  const handleRecordTextbook = useCallback((problem: TbProblem, correct: boolean) => {
+    setProgress((prev) => recordTextbookAttempt(prev, problem, correct));
+  }, []);
+
+  const handleLessonSeen = useCallback(() => {
+    if (!unitId) return;
+    updateTextbook((t) => {
+      const stat = t.unitStats[unitId] ?? emptyUnitStat();
+      return stat.lessonSeen
+        ? t
+        : { ...t, unitStats: { ...t.unitStats, [unitId]: { ...stat, lessonSeen: true } } };
+    });
+  }, [unitId, updateTextbook]);
+
+  const handleExampleDone = useCallback(
+    (index: number) => {
+      if (!unitId) return;
+      updateTextbook((t) => {
+        const stat = t.unitStats[unitId] ?? emptyUnitStat();
+        const done = [...new Set([...(stat.examplesDone ?? []), index])];
+        return { ...t, unitStats: { ...t.unitStats, [unitId]: { ...stat, examplesDone: done } } };
+      });
+    },
+    [unitId, updateTextbook],
+  );
+
+  const openDrill = useCallback(
+    (drill: string, returnTo: 'home' | 'unit') => {
+      launchDrill('custom', [drill.split(':')[0] as ModuleId], [drill], returnTo);
+    },
+    [launchDrill],
+  );
+
+  const handleReview = useCallback(
+    (entry: ReviewEntry) => {
+      if (entry.key.startsWith('drill:')) openDrill(entry.sourceId, 'home');
+      else {
+        setReview(entry);
+        setView('review');
+      }
+    },
+    [openDrill],
+  );
+
+  const reviewProblem = useCallback(
+    () => problemFromSource(review!.sourceId, randomSeed())!,
+    [review],
+  );
+
+  const handleExport = () => {
+    const blob = new Blob([buildExport(progress)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `math-sprint-${getLocalDateString()}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const handleImport = (text: string) => {
+    const result = importData(progress, text);
+    if (result.ok) setProgress(result.state);
+    return { ok: result.ok, message: result.message };
+  };
+
+  const handleCreatePrint = (variant: Variant) => {
+    const record = composePrint(shown, variant, getLocalDateString(), randomSeed());
+    updateTextbook((t) => ({ ...t, prints: [record, ...t.prints].slice(0, MAX_PRINTS) }));
+    return record.id;
+  };
+
+  // 紙のレイアウトは画面の列幅に収めない
+  if (view === 'print') {
+    return (
+      <PrintView
+        progress={progress}
+        onBack={() => setView('home')}
+        onCreate={handleCreatePrint}
+        onResults={(id, results) => setProgress((prev) => recordPrintResults(prev, id, results))}
+      />
+    );
+  }
+
   return (
     <div className="min-h-[100dvh] w-full bg-[var(--bg-surface)] flex justify-center">
-      <div className="w-full max-w-[430px] min-h-[100dvh] sm:border-x sm:border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+      <div className={`w-full ${view === 'drill' || view === 'result' ? 'max-w-[430px] lg:max-w-[560px]' : 'max-w-[430px] lg:max-w-[1100px]'} min-h-[100dvh] sm:border-x sm:border-[var(--border-subtle)] bg-[var(--bg-surface)]`}>
         {view === 'home' && (
           <HomeView
-            progress={progress}
+            progress={shown}
+            onSelectTab={(tab) => updateTextbook((t) => ({ ...t, homeTab: tab }))}
+            textbook={
+              <TextbookHome
+                progress={shown}
+                onOpenUnit={(id) => {
+                  setUnitId(id);
+                  setUnitTab('lesson');
+                  setView('unit');
+                }}
+                onOpenPrint={() => setView('print')}
+                onReview={handleReview}
+              />
+            }
             selectedModules={selectedModules}
             selectedMode={selectedMode}
             onToggleTheme={handleToggleTheme}
@@ -142,12 +282,13 @@ export const App: React.FC = () => {
             key={activeDrill.sessionKey}
             mode={activeDrill.mode}
             moduleIds={activeDrill.moduleIds}
-            progress={progress}
+            patternKeys={activeDrill.patternKeys}
+            progress={shown}
             onRecordAttempt={handleRecordAttempt}
             onToggleTheme={handleToggleTheme}
             onToggleAutoAdvance={handleToggleAutoAdvance}
             onFinish={handleFinishDrill}
-            onExit={() => setView('home')}
+            onExit={() => setView(activeDrill.returnTo)}
           />
         )}
 
@@ -155,19 +296,45 @@ export const App: React.FC = () => {
           <ResultView
             result={lastResult.payload}
             isNewBest={lastResult.isNewBest}
-            progress={progress}
+            progress={shown}
             onRetry={handleRetry}
-            onHome={() => setView('home')}
+            onHome={() => setView(activeDrill?.returnTo ?? 'home')}
           />
         )}
 
         {view === 'stats' && (
           <StatsView
-            progress={progress}
+            progress={shown}
+            onExport={handleExport}
+            onImport={handleImport}
             onBack={() => setView('home')}
             onStartRevenge={() => launchDrill('revenge', [...ALL_MODULE_IDS])}
             onResetAll={handleResetAll}
           />
+        )}
+
+        {view === 'unit' && unit && (
+          <UnitView
+            key={unit.id}
+            unit={unit}
+            stat={shown.textbook.unitStats[unit.id]}
+            isCurrent={progress.textbook.currentUnitId === unit.id}
+            tab={unitTab}
+            onTab={setUnitTab}
+            onBack={() => setView('home')}
+            onSetCurrent={() => updateTextbook((t) => ({ ...t, currentUnitId: unit.id }))}
+            onDrill={(drill) => openDrill(drill, 'unit')}
+            onLessonSeen={handleLessonSeen}
+            onExampleDone={handleExampleDone}
+            onRecord={handleRecordTextbook}
+          />
+        )}
+
+        {view === 'review' && review && problemFromSource(review.sourceId, 'probe') && (
+          <div className="h-[100dvh] flex flex-col overflow-hidden text-[var(--ink)]">
+            <Header title={`復習：${review.label}`} onBack={() => setView('home')} />
+            <Practice key={review.key} nextProblem={reviewProblem} onRecord={handleRecordTextbook} />
+          </div>
         )}
       </div>
     </div>

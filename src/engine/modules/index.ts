@@ -53,6 +53,8 @@ export interface GenerateNextOptions {
   reviewTargets?: readonly ReviewTarget[];
   moduleWeights?: Partial<Record<ModuleId, number>>;
   rng?: Rng;
+  /** 指定すると 'moduleId:patternId' が一致するパターンだけを出す */
+  patternKeys?: readonly string[];
 }
 
 /**
@@ -76,6 +78,9 @@ export function generateNextProblem(options: GenerateNextOptions): Problem {
     const mod = getModuleById(modId);
     const modWeight = options.moduleWeights?.[modId] ?? 1;
     for (const pat of mod.patterns) {
+      if (options.patternKeys?.length && !options.patternKeys.includes(`${modId}:${pat.id}`)) {
+        continue;
+      }
       const reviewBonus = reviewMap.get(`${modId}:${pat.id}`) ?? 0;
       weightedPool.push({
         pattern: pat,

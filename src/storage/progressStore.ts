@@ -1,5 +1,19 @@
 import type { ModuleId, Problem } from '../engine/types';
 import { ALL_MODULE_IDS, DRILL_MODULES, getModuleById } from '../engine/modules';
+import {
+  appliedDone,
+  applyReview,
+  bumpUnitStat,
+  createTextbookState,
+  dueReviews,
+  parseTextbookState,
+  unitStage,
+} from '../textbook/state';
+import type { TextbookState } from '../textbook/state';
+import { UNITS, unitIdForDrill } from '../textbook/registry';
+import type { TbProblem } from '../textbook/types';
+import { newDeviceId, parsePeers, queueKey, parsePrintLog, parseSolved, trimPrintLog, type PrintLogEntry } from './sync';
+import type { DeviceSnapshot } from './sync';
 
 export type ThemeMode = 'light' | 'dark';
 
@@ -44,6 +58,16 @@ export interface PersistedProgress {
   moduleStats: Record<ModuleId, ModuleStat>;
   patternMisses: Record<string, PatternMissRecord>;
   reviewQueue: ReviewQueueItem[];
+  /** 教科書モードと今日のプリント（追加項目。無ければ読み込み時に作る） */
+  textbook: TextbookState;
+  /** この端末の識別子（記録の統合で二重に数えないため） */
+  deviceId: string;
+  /** 読み込んだ他の端末の集計 */
+  peers: Record<string, DeviceSnapshot>;
+  /** ドリルで解いたことのあるパターン（'moduleId:patternId'） */
+  solvedPatterns: string[];
+  /** この端末で数えたプリントの結果。キーは 'プリントID|問題ID'。2台で入力しても1回にする */
+  printLog: Record<string, PrintLogEntry>;
 }
 
 export const STORAGE_KEY = 'math-sprint-progress-v1';
@@ -91,7 +115,38 @@ export function createInitialProgress(
     moduleStats: createInitialModuleStats(),
     patternMisses: {},
     reviewQueue: [],
+    textbook: createTextbookState(),
+    deviceId: newDeviceId(),
+    peers: {},
+    solvedPatterns: [],
+    printLog: {},
   };
+}
+
+/** 教科書モード追加前の履歴にある復習キューから、3日後・14日後の予定を作る */
+function migrateTextbook(queue: ReviewQueueItem[]): TextbookState {
+  let state = createTextbookState();
+  // 古い順に適用し、同じパターンは新しい誤答日を残す
+  for (const item of [...queue].reverse()) {
+    const added = new Date(item.addedAt);
+    if (Number.isNaN(added.getTime())) continue;
+    const drill = `${item.moduleId}:${item.patternId}`;
+    state = {
+      ...state,
+      reviews: applyReview(
+        state.reviews,
+        {
+          key: `drill:${drill}`,
+          sourceId: drill,
+          unitId: unitIdForDrill(drill),
+          label: item.patternLabel,
+        },
+        false,
+        getLocalDateString(added),
+      ),
+    };
+  }
+  return state;
 }
 
 export function loadProgress(): PersistedProgress {
@@ -128,6 +183,8 @@ export function loadProgress(): PersistedProgress {
       }
     }
 
+    const reviewQueue = Array.isArray(parsed.reviewQueue) ? parsed.reviewQueue.slice(0, 60) : [];
+
     return {
       version: 1,
       theme: parsed.theme === 'dark' ? 'dark' : 'light',
@@ -149,7 +206,14 @@ export function loadProgress(): PersistedProgress {
         !Array.isArray(parsed.patternMisses)
           ? parsed.patternMisses
           : {},
-      reviewQueue: Array.isArray(parsed.reviewQueue) ? parsed.reviewQueue.slice(0, 60) : [],
+      reviewQueue,
+      textbook: parsed.textbook
+        ? parseTextbookState(parsed.textbook)
+        : migrateTextbook(reviewQueue),
+      deviceId: typeof parsed.deviceId === 'string' ? parsed.deviceId : initial.deviceId,
+      peers: parsePeers(parsed.peers),
+      solvedPatterns: parseSolved(parsed.solvedPatterns),
+      printLog: parsePrintLog(parsed.printLog),
     };
   } catch {
     return initial;
@@ -165,6 +229,111 @@ export function saveProgress(state: PersistedProgress): void {
   }
 }
 
+function trimResolved(
+  prev: Record<string, string>,
+  removed: ReviewQueueItem[],
+  now: Date,
+): Record<string, string> {
+  if (removed.length === 0) return prev;
+  const next = { ...prev };
+  for (const item of removed) next[queueKey(item)] = now.toISOString();
+  return Object.fromEntries(
+    Object.entries(next)
+      .sort((a, b) => b[1].localeCompare(a[1]))
+      .slice(0, 300),
+  );
+}
+
+/** 解答数・正答数・連続日数を進める（時間は扱わない） */
+function countAnswer(state: PersistedProgress, isCorrect: boolean, now: Date): PersistedProgress {
+  const today = getLocalDateString(now);
+  let streak = 1;
+  if (state.lastStudyDate === today) streak = Math.max(1, state.streakDays);
+  else if (state.lastStudyDate === getPreviousDateString(now)) streak = state.streakDays + 1;
+  return {
+    ...state,
+    totalAnswered: state.totalAnswered + 1,
+    totalCorrect: state.totalCorrect + (isCorrect ? 1 : 0),
+    todayDate: today,
+    todayAnswered: state.todayDate === today ? state.todayAnswered + 1 : 1,
+    streakDays: streak,
+    lastStudyDate: today,
+  };
+}
+
+/** 教科書の練習・応用と、紙のプリントの結果を記録する */
+export function recordTextbookAttempt(
+  state: PersistedProgress,
+  problem: TbProblem,
+  isCorrect: boolean,
+  now: Date = new Date(),
+  /** 復習として出題したときの予定。代わりの問題で解き直しても、この予定が進む・戻る */
+  reviewKey?: string,
+): PersistedProgress {
+  const next = countAnswer(state, isCorrect, now);
+  const today = getLocalDateString(now);
+  const scheduled = state.textbook.reviews.find((r) => r.key === reviewKey);
+  let reviews = scheduled
+    ? applyReview(state.textbook.reviews, scheduled, isCorrect, today)
+    : applyReview(
+    state.textbook.reviews,
+    {
+      key: `tb:${problem.sourceId}`,
+      sourceId: problem.sourceId,
+      unitId: problem.unitId,
+      label: problem.title,
+    },
+    isCorrect,
+    today,
+  );
+  // 同じ型のドリルで間違えた予定は、教科書側で解き直せたら進める
+  if (!scheduled && isCorrect && problem.drill && reviews.some((r) => r.key === `drill:${problem.drill}`)) {
+    const entry = reviews.find((r) => r.key === `drill:${problem.drill}`)!;
+    reviews = applyReview(reviews, entry, true, today);
+  }
+  return {
+    ...next,
+    textbook: {
+      ...next.textbook,
+      reviews,
+      unitStats: bumpUnitStat(next.textbook.unitStats, problem.unitId, problem.level, isCorrect),
+    },
+  };
+}
+
+/** 印刷して解いた結果を入力する。入力済みの問題は二重に数えない */
+export function recordPrintResults(
+  state: PersistedProgress,
+  printId: string,
+  results: Record<string, boolean>,
+  now: Date = new Date(),
+): PersistedProgress {
+  const record = state.textbook.prints.find((p) => p.id === printId);
+  if (!record) return state;
+  let next = state;
+  const printLog = { ...state.printLog };
+  const at = now.toISOString();
+  const items = record.items.map((item) => {
+    const result = results[item.id];
+    if (item.result !== null || result === undefined) return item;
+    next = recordTextbookAttempt(next, item.problem, result, now, item.reviewKey);
+    const { unitId, level } = item.problem;
+    printLog[`${printId}|${item.id}`] = { unitId, level, correct: result, date: getLocalDateString(now), at };
+    return { ...item, result, at };
+  });
+  const enteredOn = getLocalDateString(now);
+  return {
+    ...next,
+    printLog: trimPrintLog(printLog),
+    textbook: {
+      ...next.textbook,
+      prints: next.textbook.prints.map((p) =>
+        p.id === printId ? { ...p, items, enteredOn } : p,
+      ),
+    },
+  };
+}
+
 export function recordAttempt(
   state: PersistedProgress,
   problem: Problem,
@@ -174,18 +343,6 @@ export function recordAttempt(
 ): PersistedProgress {
   const clampedMs = Math.max(100, Math.min(elapsedMs, 180_000));
   const today = getLocalDateString(now);
-  const yesterday = getPreviousDateString(now);
-
-  let nextStreak = state.streakDays;
-  if (state.lastStudyDate === today) {
-    nextStreak = Math.max(1, state.streakDays);
-  } else if (state.lastStudyDate === yesterday) {
-    nextStreak = state.streakDays + 1;
-  } else {
-    nextStreak = 1;
-  }
-
-  const nextTodayAnswered = state.todayDate === today ? state.todayAnswered + 1 : 1;
   const prevMod = state.moduleStats[problem.moduleId];
   const nextModuleStats: Record<ModuleId, ModuleStat> = {
     ...state.moduleStats,
@@ -197,8 +354,12 @@ export function recordAttempt(
   };
 
   const patternKey = `${problem.moduleId}:${problem.patternId}`;
+  const solvedPatterns = state.solvedPatterns.includes(patternKey)
+    ? state.solvedPatterns
+    : [...state.solvedPatterns, patternKey];
   const nextPatternMisses = { ...state.patternMisses };
   let nextReviewQueue = [...state.reviewQueue];
+  const removed: ReviewQueueItem[] = [];
 
   if (!isCorrect) {
     const prevMiss = nextPatternMisses[patternKey];
@@ -229,25 +390,35 @@ export function recordAttempt(
     // Remove matching signature or one matching pattern entry from review queue
     const idxSig = nextReviewQueue.findIndex((i) => i.signature === problem.signature);
     if (idxSig >= 0) {
-      nextReviewQueue.splice(idxSig, 1);
+      removed.push(...nextReviewQueue.splice(idxSig, 1));
     } else {
       const idxPat = nextReviewQueue.findIndex(
         (i) => i.moduleId === problem.moduleId && i.patternId === problem.patternId,
       );
       if (idxPat >= 0) {
-        nextReviewQueue.splice(idxPat, 1);
+        removed.push(...nextReviewQueue.splice(idxPat, 1));
       }
     }
   }
 
   return {
-    ...state,
-    totalAnswered: state.totalAnswered + 1,
-    totalCorrect: state.totalCorrect + (isCorrect ? 1 : 0),
-    todayDate: today,
-    todayAnswered: nextTodayAnswered,
-    streakDays: nextStreak,
-    lastStudyDate: today,
+    ...countAnswer(state, isCorrect, now),
+    solvedPatterns,
+    textbook: {
+      ...state.textbook,
+      resolved: trimResolved(state.textbook.resolved, removed, now),
+      reviews: applyReview(
+        state.textbook.reviews,
+        {
+          key: `drill:${patternKey}`,
+          sourceId: patternKey,
+          unitId: unitIdForDrill(patternKey),
+          label: problem.patternLabel,
+        },
+        isCorrect,
+        today,
+      ),
+    },
     moduleStats: nextModuleStats,
     patternMisses: nextPatternMisses,
     reviewQueue: nextReviewQueue,
@@ -297,6 +468,63 @@ export interface SessionSummaryInfo {
   answered: number;
   correct: number;
   elapsedMs: number;
+}
+
+const percent = (correct: number, total: number) =>
+  total > 0 ? `${Math.round((correct / total) * 100)}%(${correct}/${total})` : '-';
+
+/** 教科書・プリントの状況。融合問題づくりの材料なので1単元1行に収める */
+function appendTextbookSummary(lines: string[], state: PersistedProgress, today: string): void {
+  const { unitStats, reviews, prints } = state.textbook;
+
+  const studied = UNITS.filter((u) => unitStage(unitStats[u.id]) !== '未着手');
+  if (studied.length > 0) {
+    lines.push('--- 教科書（到達段階 / 練習 / 応用） ---');
+    for (const unit of studied) {
+      const s = unitStats[unit.id]!;
+      lines.push(
+        `・${unit.title}: ${unitStage(s)}まで / 練 ${percent(s.practiceCorrect, s.practiceAttempts)} / 応 ${percent(s.appliedCorrect, s.appliedAttempts)}`,
+      );
+    }
+  }
+
+  // 今日作ったか、今日結果を入れたプリント
+  const todays = prints.filter((p) => p.date === today || p.enteredOn === today);
+  if (todays.length > 0) {
+    lines.push('--- 今日のプリント ---');
+    for (const p of todays.slice(0, 3)) {
+      const marked = p.items.filter((i) => i.result !== null);
+      const wrong = marked.filter((i) => i.result === false).map((i) => i.problem.title);
+      const name = `${p.variant === 'weekday' ? '平日版' : '休日版'}(${p.date})`;
+      lines.push(
+        marked.length === 0
+          ? `・${name}: 結果未入力`
+          : `・${name}: ○${marked.length - wrong.length}/${marked.length}${wrong.length ? ` ×=${wrong.join('、')}` : ''}`,
+      );
+    }
+  }
+
+  const weak = Object.entries(unitStats)
+    .map(([id, s]) => ({
+      title: UNITS.find((u) => u.id === id)?.title,
+      wrong: s.practiceAttempts + s.appliedAttempts - s.practiceCorrect - s.appliedCorrect,
+    }))
+    .filter((w) => w.title && w.wrong > 0)
+    .sort((a, b) => b.wrong - a.wrong)
+    .slice(0, 3);
+  if (weak.length > 0) {
+    lines.push(`教科書の苦手: ${weak.map((w) => `${w.title}(誤答${w.wrong})`).join('、')}`);
+  }
+
+  const due = dueReviews(reviews, today);
+  if (due.length > 0) {
+    const names = [...new Set(due.map((r) => r.label))];
+    const rest = names.length > 5 ? ` ほか${names.length - 5}` : '';
+    lines.push(`復習期限(3日後・14日後): ${due.length}件 ${names.slice(0, 5).join('、')}${rest}`);
+  }
+
+  const done = UNITS.filter((u) => appliedDone(unitStats[u.id])).map((u) => u.title);
+  if (done.length > 0) lines.push(`応用まで終えた単元(融合に使える): ${done.join('、')}`);
 }
 
 export function buildProgressSummaryText(
@@ -349,6 +577,8 @@ export function buildProgressSummaryText(
       lines.push(`・${modTitle} / ${item.patternLabel} (誤答 ${item.misses}回)`);
     }
   }
+
+  appendTextbookSummary(lines, state, today);
 
   return lines.join('\n');
 }

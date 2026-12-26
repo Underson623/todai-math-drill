@@ -7,12 +7,17 @@ import {
   formatDurationMs,
   getMasteryRank,
 } from '../storage/progressStore';
+import { UNITS } from '../textbook/registry';
+import { unitStage } from '../textbook/state';
+import { secondaryButton } from './textbook/shared';
 
 interface StatsViewProps {
   progress: PersistedProgress;
   onBack: () => void;
   onStartRevenge: () => void;
   onResetAll: () => void;
+  onExport: () => void;
+  onImport: (text: string) => { ok: boolean; message: string };
 }
 
 const RANK_BADGE: Record<MasteryRank, string> = {
@@ -27,7 +32,10 @@ export const StatsView: React.FC<StatsViewProps> = ({
   onBack,
   onStartRevenge,
   onResetAll,
+  onExport,
+  onImport,
 }) => {
+  const [importResult, setImportResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [copied, setCopied] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
 
@@ -209,6 +217,63 @@ export const StatsView: React.FC<StatsViewProps> = ({
                 <span>苦手・復習リベンジを開始</span>
               </button>
             </div>
+          )}
+        </section>
+
+        <section aria-labelledby="textbook-heading" className="space-y-2.5">
+          <h2 id="textbook-heading" className="text-[15px] font-bold">
+            教科書の進み具合
+          </h2>
+          <div className="rounded-[12px] bg-[var(--bg-elevated)] border border-[var(--border-subtle)] divide-y divide-[var(--border-subtle)]">
+            {UNITS.map((u) => {
+              const s = progress.textbook.unitStats[u.id];
+              const attempts = (s?.practiceAttempts ?? 0) + (s?.appliedAttempts ?? 0);
+              const correct = (s?.practiceCorrect ?? 0) + (s?.appliedCorrect ?? 0);
+              return (
+                <div key={u.id} className="px-3.5 py-2 flex justify-between gap-2 text-[13px]">
+                  <span>{u.title}</span>
+                  <span className="shrink-0 tabular-nums text-[var(--ink-secondary)]">
+                    {unitStage(s)}
+                    {attempts > 0 ? `・${correct}/${attempts}問正解` : ''}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        <section aria-labelledby="sync-heading" className="space-y-2.5">
+          <h2 id="sync-heading" className="text-[15px] font-bold">
+            別の端末へ記録を移す
+          </h2>
+          <p className="text-[12px] text-[var(--ink-secondary)] leading-relaxed">
+            記録はこの端末の中だけに保存されます。ファイルに書き出して別の端末で読み込むと、両方の記録を合わせます（上書きや削除はしません。同じファイルを何度読んでも二重に数えません）。
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" className={secondaryButton} onClick={onExport}>
+              ファイルに書き出す
+            </button>
+            <label className={`${secondaryButton} cursor-pointer focus-within:outline-3 focus-within:outline-[var(--accent)]`}>
+              読み込んで統合
+              <input
+                type="file"
+                accept="application/json,.json"
+                className="sr-only"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  if (file) setImportResult(onImport(await file.text()));
+                }}
+              />
+            </label>
+          </div>
+          {importResult && (
+            <p
+              role="status"
+              className={`text-[13px] font-semibold ${importResult.ok ? 'text-[var(--success)]' : 'text-[var(--danger)]'}`}
+            >
+              {importResult.message}
+            </p>
           )}
         </section>
 
