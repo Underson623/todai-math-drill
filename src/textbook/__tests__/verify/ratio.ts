@@ -57,4 +57,12 @@ export default {
     const boys = n(ans[0]);
     near(boys * 1.2 + (35 - boys) * 0.8, 36);
   },
+  'b-salt-draw': (_p, ans) => {
+    const x = n(ans[0]);
+    expect(x).toBeGreaterThan(0);
+    expect(2 * x).toBeLessThan(100);
+    let salt = 10;
+    for (const out of [x, 2 * x]) salt -= (salt * out) / 100;
+    near(salt, 24 / 5);
+  },
 } satisfies Record<string, Verifier>;

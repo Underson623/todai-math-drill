@@ -139,7 +139,8 @@ const unit: UnitDef = {
       drill: 'expand-factor:symmetric-val',
       make: (rng) => {
         const s = nonZero(rng, -9, 9);
-        const pr = nonZero(rng, -12, 12);
+        // 実数の x, y があるのは s² − 4·xy ≥ 0 のときだけ
+        const pr = nonZero(rng, -12, Math.min(12, Math.floor((s * s) / 4)));
         const useDiff = rng() < 0.5;
         const value = useDiff ? s * s - 4 * pr : s * s - 2 * pr;
         return {
@@ -165,7 +166,11 @@ const unit: UnitDef = {
           prompt: `$(x + y ${term(k, '')})(x - y ${term(k, '')})$ を展開せよ。`,
           fields: [expr('展開', `x^2${2 * k < 0 ? '-' : '+'}${Math.abs(2 * k)}x-y^2+${k * k}`, 'expanded')],
           hints: [`$A = x ${term(k, '')}$ と置く。`, '$(A + y)(A - y) = A^2 - y^2$。最後に $A$ を元に戻す。'],
-          solution: [`$(A + y)(A - y) = A^2 - y^2$`, `$= ${quad(1, 2 * k, k * k)} - y^2$`],
+          solution: [
+            `$(A + y)(A - y) = A^2 - y^2$`,
+            `$= ${quad(1, 2 * k, k * k)} - y^2$`,
+            `よって $x^2 ${term(2 * k, 'x')} - y^2 + ${k * k}$`,
+          ],
           params: { k },
         };
       },
@@ -174,7 +179,7 @@ const unit: UnitDef = {
       id: 'group',
       title: '組み分けて因数分解',
       level: 'applied',
-      difficulty: 3,
+      difficulty: 2,
       make: (rng) => {
         const a = nonZero(rng, -7, 7);
         const b = nonZero(rng, -7, 7);
@@ -183,7 +188,7 @@ const unit: UnitDef = {
           prompt: `$${shown}$ を因数分解せよ。`,
           fields: [expr('因数分解', `${lin(b)}${lin(a, 'y')}`, 'factored', 2)],
           hints: ['$x$ を含む2項と、残りの2項に分ける。', '前後それぞれで共通因数をくくると、同じかっこが現れる。'],
-          solution: [`$x${paren(a, 'y')} ${term(b, '')}${paren(a, 'y')}$`, `$= ${paren(b)}${paren(a, 'y')}$`],
+          solution: [`$x${paren(a, 'y')} ${b < 0 ? '-' : '+'} ${Math.abs(b) === 1 ? '' : Math.abs(b)}${paren(a, 'y')}$`, `$= ${paren(b)}${paren(a, 'y')}$`],
           params: { a, b },
         };
       },
@@ -192,7 +197,7 @@ const unit: UnitDef = {
       id: 'square-diff',
       title: '平方の差で因数分解',
       level: 'applied',
-      difficulty: 3,
+      difficulty: 2,
       make: (rng) => {
         const a = nonZero(rng, -8, 8);
         const c = range(rng, 1, 3);
@@ -245,11 +250,26 @@ const unit: UnitDef = {
       id: 'b-shift',
       title: 'かたまりの因数分解',
       level: 'applied',
-      difficulty: 3,
+      difficulty: 2,
       prompt: '$(x+3)^2 - 5(x+3) - 14$ を因数分解せよ。',
       fields: [expr('因数分解', '(x-4)(x+5)', 'factored', 2)],
       hints: ['$A = x + 3$ と置く。', '$A^2 - 5A - 14$ を分解してから、$A = x + 3$ を戻して整理する。'],
       solution: ['$A^2 - 5A - 14 = (A-7)(A+2)$', '$= (x-4)(x+5)$'],
+      params: {},
+    },
+    {
+      id: 'b-fourth',
+      title: '平方の差を作る因数分解',
+      level: 'applied',
+      difficulty: 3,
+      prompt: '$x^4 - 7x^2 + 1$ は、正の数 $a$ を使って $(x^2 + ax + 1)(x^2 - ax + 1)$ と因数分解できる。$a$ の値を求めよ。',
+      fields: [val('a =', 3)],
+      hints: ['$x^2$ の項を調整して $(x^2+1)^2$ を作る。', '$(x^2+1)^2$ から何を引けば元の式になるかを考え、平方の差にする。'],
+      solution: [
+        '$x^4 - 7x^2 + 1 = (x^2+1)^2 - 9x^2$',
+        '$= (x^2+1)^2 - (3x)^2 = (x^2+3x+1)(x^2-3x+1)$',
+        'よって $a = 3$',
+      ],
       params: {},
     },
   ],

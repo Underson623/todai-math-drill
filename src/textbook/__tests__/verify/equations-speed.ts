@@ -71,4 +71,11 @@ export default {
     near(180 * t, 60 * (t + 8));
     near(n(ans[1]), 180 * t);
   },
+  'b-after-meet': (_p, ans) => {
+    const t = n(ans[0]);
+    const ta = n(ans[1]);
+    near(ta, t + 4);
+    // 道のりを 1 とすると分速は 1/全体の時間。出会いは速さの和で決まる
+    near(1 / (1 / ta + 1 / (t + 9)), t);
+  },
 } satisfies Record<string, Verifier>;

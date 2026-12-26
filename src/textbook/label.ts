@@ -3,7 +3,7 @@ import { formatDifficultyStars } from '../engine/mathUtils';
 
 const BANDS: Record<DifficultyLevel, string> = {
   1: '中学基礎',
-  2: '中学応用・高校入試標準',
+  2: '中学応用〜高校基礎',
   3: '高校標準',
   4: '高校応用',
   5: '実戦',

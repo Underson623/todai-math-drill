@@ -1,5 +1,5 @@
 import type { UnitDef } from '../types';
-import { frac, linear, pick, plot, range, set, sgn, surd, term, tex, val } from '../lib';
+import { frac, linear, pick, plot, range, set, sgn, surd, term, tex, val, texSet } from '../lib';
 
 /** a = n/d の x² の係数表示 */
 const coef = (n: number, d: number) =>
@@ -88,7 +88,7 @@ const unit: UnitDef = {
     },
     {
       title: '交点と三角形の面積',
-      difficulty: 3,
+      difficulty: 2,
       prompt: '放物線 $y = x^2$ と直線 $y = x + 6$ の交点を $A, B$ とする。原点を $O$ として $△OAB$ の面積を求めよ。',
       steps: [
         '$x^2 = x + 6$ より $(x-3)(x+2) = 0$。$x = -2, 3$。',
@@ -120,7 +120,7 @@ const unit: UnitDef = {
           solution: [
             `$0$ をまたぐので、$y$ の${n > 0 ? '最小' : '最大'}値は $0$。`,
             `$x = ${far}$ のとき $y = ${coef(n, d)}${coef(n, d) === '' || coef(n, d) === '-' ? '' : '\\times '}${far < 0 ? sgn(far) : far}^2 = ${tex(edge)}$。`,
-            `変域は「最小値 $\\leqq y \\leqq$ 最大値」の順に書く。`,
+            `よって $${tex(lo)} \\leqq y \\leqq ${tex(hi)}$（最小値は $${tex(lo)}$、最大値は $${tex(hi)}$）`,
           ],
           params: { n, d, p, q },
         };
@@ -224,7 +224,8 @@ const unit: UnitDef = {
           solution: [
             `連立して $x$ を解くと $x = ${r}, ${s}$。`,
             `切片は $${k.d === 1 ? k.p : `\\frac{${k.p}}{${k.d}}`}$。これを共通の底辺にする。`,
-            `面積 $= \\frac{1}{2} \\times$ 切片 $\\times$（$x$ 座標の横幅 $${s - r}$）`,
+            `$x$ 座標の横幅は $${s - r}$ なので、面積 $= \\frac{1}{2} \\times ${tex(k)} \\times ${s - r} = ${tex(area)}$`,
+            `よって $△OAB$ の面積は $${tex(area)}$`,
           ],
           params: { n, d, r, s },
         };
@@ -234,7 +235,7 @@ const unit: UnitDef = {
       id: 'equal-area',
       title: '等積変形',
       level: 'applied',
-      difficulty: 3,
+      difficulty: 2,
       make: (rng) => {
         // y = x² と y = m x + k (交点 r, s)。△PAB = △OAB となる P の x 座標
         let r = 0;
@@ -255,8 +256,8 @@ const unit: UnitDef = {
           hints: ['$AB$ に平行な直線は2本考える。', `下側は原点を通る $y = ${linear(m, 0)}$、上側は $y = ${linear(m, 2 * k)}$。`],
           solution: [
             `下側の平行線: $x^2 = ${linear(m, 0)}$ より $x = 0, ${m}$。$O$ を除いて $x = ${m}$。`,
-            `上側の平行線の切片は $${k} \\times 2 = ${2 * k}$。$x^2 = ${linear(m, 2 * k)}$ を解く。`,
-            '2本の直線で出た値をすべて答える。',
+            `上側の平行線の切片は $${k} \\times 2 = ${2 * k}$。$x^2 = ${linear(m, 2 * k)}$ より $x = ${texSet([root1, root2])}$`,
+            `よって $x = ${m},\\ ${tex(root1)},\\ ${tex(root2)}$`,
           ],
           params: { m, k },
         };
@@ -272,7 +273,7 @@ const unit: UnitDef = {
       prompt: '関数 $y = -\\frac{1}{3}x^2$ で $-6 \\leqq x \\leqq 3$ のとき、$y$ の変域を求めよ。',
       fields: [val('最小値', -12), val('最大値', 0)],
       hints: ['$a < 0$ なので $0$ が最大値になる。', '定義域が $0$ をまたぐ。両端のうち、軸から遠い方で最小になる。'],
-      solution: ['$x = -6$ で $y = -12$、$x = 0$ で $y = 0$。', '$-12 \\leqq y \\leqq 0$'],
+      solution: ['$x = -6$ で $y = -12$、$x = 0$ で $y = 0$。', '$-12 \\leqq y \\leqq 0$', 'よって最小値は $-12$、最大値は $0$'],
       params: {},
     },
     {
@@ -313,7 +314,7 @@ const unit: UnitDef = {
       id: 'b-linear-match',
       title: '1次関数と変域が一致',
       level: 'applied',
-      difficulty: 3,
+      difficulty: 2,
       prompt: '関数 $y = \\frac{1}{3}x^2$（$-3 \\leqq x \\leqq 6$）と $y = ax + b$（$a < 0$、$-3 \\leqq x \\leqq 6$）の $y$ の変域が一致する。$a, b$ を求めよ。',
       fields: [val('a =', frac(-4, 3)), val('b =', 8)],
       hints: ['放物線の変域は $0 \\leqq y \\leqq 12$。', '右下がりの直線は左上と右下を結ぶ。'],

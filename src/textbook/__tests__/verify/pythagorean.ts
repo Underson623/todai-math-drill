@@ -77,4 +77,13 @@ export default {
     const F = lineMeet(A, B, I, [I[0] - (B[1] - A[1]), I[1] + (B[0] - A[0])]);
     near(n(ans[0]), dist(A, F));
   },
+  'b-two-radii': (_p, ans) => {
+    const { A, B, C } = tri(13, 14, 15);
+    near(n(ans[0]), (2 * area([A, B, C])) / (13 + 14 + 15));
+    // 外心は BC の垂直二等分線と AB の垂直二等分線の交点
+    const M: P2 = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
+    const O = lineMeet([7, 0], [7, 1], M, [M[0] - (B[1] - A[1]), M[1] + (B[0] - A[0])]);
+    near(n(ans[1]), dist(O, A));
+    near(dist(O, B), dist(O, C));
+  },
 } satisfies Record<string, Verifier>;

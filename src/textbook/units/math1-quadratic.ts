@@ -78,7 +78,7 @@ const unit: UnitDef = {
       id: 'vertex',
       title: '頂点を求める',
       level: 'practice',
-      difficulty: 1,
+      difficulty: 2,
       make: (rng) => {
         const a = pick([1, 1, 2, -1, -2, 3], rng);
         const p = nonZero(rng, -5, 5);
@@ -105,7 +105,11 @@ const unit: UnitDef = {
           prompt: `$${quad(1, -(r + s), r * s)} ${less ? '<' : '>'} 0$ を解け。`,
           fields: [set('境目の x', [r, s]), choice('範囲', ['2数の間', '2数の外側'], less ? '2数の間' : '2数の外側')],
           hints: ['まず $= 0$ の解を求める。', 'グラフをかき、$x$ 軸より上か下かで範囲を読む。'],
-          solution: [`境目は $x = ${r}, ${s}$`, less ? `$${r} < x < ${s}$` : `$x < ${r}$ または $${s} < x$`],
+          solution: [
+            `境目は $x = ${r}, ${s}$`,
+            less ? `$${r} < x < ${s}$` : `$x < ${r}$ または $${s} < x$`,
+            `よって境目は $x = ${r}, ${s}$、範囲は「${less ? '2数の間' : '2数の外側'}」`,
+          ],
           params: { b: -(r + s), c: r * s, less: less ? 1 : 0 },
         };
       },
@@ -114,7 +118,7 @@ const unit: UnitDef = {
       id: 'min-max',
       title: '最大値・最小値（実数全体）',
       level: 'practice',
-      difficulty: 1,
+      difficulty: 2,
       make: (rng) => {
         const a = pick([1, 2, -1, -2, 3, -3], rng);
         const p = nonZero(rng, -4, 4);
@@ -170,6 +174,7 @@ const unit: UnitDef = {
             `点 $(0, ${c})$ より $c = ${c}$`,
             `残り2点を代入し、$x$ 座標で割って整理すると $${x1 === -1 ? '-' : x1}a + b = ${a * x1 + b}$、$${x3 === 1 ? '' : x3}a + b = ${a * x3 + b}$`,
             `2式を解いて $a = ${a}$、$b = ${b}$`,
+            `よって $a = ${a}$、$b = ${b}$、$c = ${c}$`,
           ],
           params: { x1, y1: f(x1), y2: c, x3, y3: f(x3) },
         };
@@ -190,7 +195,12 @@ const unit: UnitDef = {
           prompt: `$y = x^2 ${term(-2 * p, 'x')} + k$（$${lo} \\leqq x \\leqq ${hiIn}$）の最小値が $${min}$ であるとき、定数 $k$ と最大値を求めよ。`,
           fields: [val('k =', k), val('最大値', Math.max((lo - p) ** 2, (hiIn - p) ** 2) + min)],
           hints: ['軸は定義域の中にある。', '下に凸なので、最小は頂点、最大は軸から遠い方の端。'],
-          solution: [`$y = ${square(p)} + k - ${p * p}$`, `最小値 $k - ${p * p} = ${min}$`],
+          solution: [
+            `$y = ${square(p)} + k - ${p * p}$`,
+            `軸は定義域内なので、最小値 $k - ${p * p} = ${min}$ より $k = ${k}$`,
+            `最大は軸から遠い端 $x = ${p - lo > hiIn - p ? lo : hiIn}$ でとる。`,
+            `よって $k = ${k}$、最大値は $${Math.max((lo - p) ** 2, (hiIn - p) ** 2) + min}$`,
+          ],
           params: { p, lo, hi: hiIn, min },
         };
       },
@@ -199,7 +209,7 @@ const unit: UnitDef = {
       id: 'always-positive',
       title: 'つねに正となる条件',
       level: 'applied',
-      difficulty: 3,
+      difficulty: 2,
       make: (rng) => {
         const h = range(rng, 1, 7);
         const shift = range(rng, -5, 5);
@@ -257,7 +267,7 @@ const unit: UnitDef = {
       prompt: '$y = x^2 - 2ax + 3$（$0 \\leqq x \\leqq 2$、$a > 2$）の最小値を $a$ で表すと $\\Box - \\Box a$ の形になる。定数項と $a$ の係数の絶対値を求めよ。',
       fields: [val('定数項', 7), val('a の係数の絶対値', 4)],
       hints: ['軸 $x = a$ は定義域より右にある。', '軸より左では減少するので、定義域の右端で最小になる。'],
-      solution: ['定義域内では減少するので $x = 2$ で最小。', '$4 - 4a + 3 = 7 - 4a$'],
+      solution: ['定義域内では減少するので $x = 2$ で最小。', '$4 - 4a + 3 = 7 - 4a$', 'よって定数項は $7$、$a$ の係数の絶対値は $4$'],
       params: {},
     },
   ],

@@ -31,4 +31,9 @@ export default {
   'b-number': (_p, ans) => expect(n(ans[0])).toBe(103 * 103 - 97 * 97),
   'b-value': (_p, ans) => expect(n(ans[0])).toBe(58 * 58 + 2 * 58 * 42 + 42 * 42),
   'b-shift': (_p, ans) => same(fn(ans[0]), (x) => (x + 3) ** 2 - 5 * (x + 3) - 14),
+  'b-fourth': (_p, ans) => {
+    const a = n(ans[0]);
+    expect(a).toBeGreaterThan(0);
+    for (const x of [-3, -1, 0.5, 2, 7]) near((x * x + a * x + 1) * (x * x - a * x + 1), x ** 4 - 7 * x * x + 1);
+  },
 } satisfies Record<string, Verifier>;

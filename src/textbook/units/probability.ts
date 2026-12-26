@@ -101,7 +101,11 @@ const unit: UnitDef = {
           prompt: `赤玉 $${r}$ 個、白玉 $${w}$ 個が入った袋から同時に2個取り出すとき、2個が${same ? '同じ色' : '異なる色'}である確率を求めよ。`,
           fields: [val('確率', frac(fav, C2(r + w)))],
           hints: ['同じ色の玉も区別して数える。', '2個の組は順番を区別しない。全部の組の数を先に数える。'],
-          solution: [`全部で $${C2(r + w)}$ 通り。`, `あてはまるのは $${fav}$ 通り。`],
+          solution: [
+            `全部で $${C2(r + w)}$ 通り。`,
+            `あてはまるのは $${fav}$ 通り。`,
+            `よって確率は $\\frac{${fav}}{${C2(r + w)}}${gcd(fav, C2(r + w)) > 1 ? ` = ${tex(frac(fav, C2(r + w)))}` : ''}$`,
+          ],
           params: { r, w, same: same ? 1 : 0 },
         };
       },
@@ -144,7 +148,10 @@ const unit: UnitDef = {
           prompt: `赤玉 $${r}$ 個、白玉 $${w}$ 個から同時に2個取り出すとき、少なくとも1個が赤玉である確率を求めよ。`,
           fields: [val('確率', frac(C2(n) - C2(w), C2(n)))],
           hints: ['反対は「2個とも白」。', '確率は $1 -$（2個とも白の確率）。'],
-          solution: [`2個とも白は $\\frac{${C2(w)}}{${C2(n)}}$`, '$1$ から引く。'],
+          solution: [
+            `2個とも白は $\\frac{${C2(w)}}{${C2(n)}}$`,
+            `よって $1 - \\frac{${C2(w)}}{${C2(n)}} = ${tex(frac(C2(n) - C2(w), C2(n)))}$`,
+          ],
           params: { r, w },
         };
       },
@@ -172,7 +179,7 @@ const unit: UnitDef = {
       id: 'distance',
       title: '座標平面と確率',
       level: 'applied',
-      difficulty: 3,
+      difficulty: 2,
       make: (rng) => {
         const radius = range(rng, 2, 8);
         const c = count((a, b) => a * a + b * b <= radius * radius);
@@ -189,7 +196,7 @@ const unit: UnitDef = {
       id: 'walk',
       title: '正多角形の頂点を動く点',
       level: 'applied',
-      difficulty: 3,
+      difficulty: 2,
       make: (rng) => {
         const sides = range(rng, 3, 8);
         const goal = range(rng, 0, sides - 1);

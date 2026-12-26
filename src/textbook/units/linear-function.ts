@@ -83,9 +83,11 @@ const unit: UnitDef = {
           fields: [val('a =', a), val('b =', b)],
           hints: ['先に傾き。$y$ の増加量 ÷ $x$ の増加量。', '傾きが出たら、どちらか1点を代入して切片を求める。'],
           solution: [
-            `傾き $a = \\frac{${a * x2 + b - (a * x1 + b)}}{${x2 - x1}} = ${a}$`,
+            x2 - x1 === 1
+              ? `$x$ が $1$ 増えるときの $y$ の増加量が傾きなので、$a = ${a}$`
+              : `傾き $a = \\frac{${a * (x2 - x1)}}{${x2 - x1}} = ${a}$`,
             `点 $(${x1},\\ ${a * x1 + b})$ を代入すると $${a * x1 + b} = ${a * x1} + b$`,
-            `よって $b = ${b}$`,
+            `よって $a = ${a}$、$b = ${b}$`,
           ],
           params: { x1, y1: a * x1 + b, x2, y2: a * x2 + b },
         };
@@ -107,7 +109,7 @@ const unit: UnitDef = {
           prompt: `$y = ${linear(a, b)}$ で $${p} \\leqq x \\leqq ${q}$ のとき、$y$ の変域を求めよ。`,
           fields: [val('最小値', lo), val('最大値', hi)],
           hints: ['両端の値を計算し、小さい順に並べる。', '傾きが負なら、$x$ が大きいほど $y$ は小さくなる。'],
-          solution: [`$x = ${p}$ で $${a * p + b}$、$x = ${q}$ で $${a * q + b}$`, `$${lo} \\leqq y \\leqq ${hi}$`],
+          solution: [`$x = ${p}$ で $${a * p + b}$、$x = ${q}$ で $${a * q + b}$`, `よって $${lo} \\leqq y \\leqq ${hi}$（最小値は $${lo}$、最大値は $${hi}$）`],
           params: { a, b, p, q },
         };
       },
@@ -131,8 +133,11 @@ const unit: UnitDef = {
           hints: ['右辺どうしを等しいと置く。', '$x$ が出たら、どちらかの式に代入して $y$ も求める。'],
           solution: [
             `$${linear(a, b)} = ${linear(c, d)}$`,
-            `移項して $${a - c === 1 ? '' : a - c === -1 ? '-' : a - c}x = ${d - b}$ より $x = ${x}$`,
+            a - c === 1
+              ? `移項して $x = ${x}$`
+              : `移項して $${a - c === -1 ? '-' : a - c}x = ${d - b}$ より $x = ${x}$`,
             `代入して $y = ${y}$`,
+            `よって交点は $x = ${x}$、$y = ${y}$`,
           ],
           params: { a, b, c, d },
         };
@@ -158,6 +163,7 @@ const unit: UnitDef = {
             `通る2点は $(${p},\\ ${a * p + b})$ と $(${q},\\ ${a * q + b})$`,
             `傾き $a = \\frac{${a * (q - p)}}{${q - p}} = ${a}$`,
             `点 $(${p},\\ ${a * p + b})$ を代入して $b = ${b}$`,
+            `よって $a = ${a}$、$b = ${b}$`,
           ],
           params: { sign: a > 0 ? 1 : -1, p, q, lo, hi },
         };
@@ -188,6 +194,7 @@ const unit: UnitDef = {
             `$AB$ の中点は $M(${tex(frac(x1 + x2, 2))},\\ 0)$`,
             `傾きは、$y$ の増加量 $${py}$ を $x$ の増加量 $${tex(frac(2 * px - x1 - x2, 2))}$ で割って $m = ${tex(slope)}$`,
             `$P$ を通るので $y = mx + n$ に代入して $n = ${tex(icept)}$`,
+            `よって $m = ${tex(slope)}$、$n = ${tex(icept)}$`,
           ],
           params: { px, py, x1, x2 },
         };
@@ -197,7 +204,7 @@ const unit: UnitDef = {
       id: 'moving',
       title: '長方形の辺を動く点',
       level: 'applied',
-      difficulty: 3,
+      difficulty: 2,
       make: (rng) => {
         const a = range(rng, 3, 8) * 2;
         const b = range(rng, 3, 8) * 2;
@@ -211,9 +218,10 @@ const unit: UnitDef = {
           fields: [{ type: 'set', label: '秒後', answers: [surd(t1), surd(t2)] }],
           hints: ['$P$ がどの辺にあるかで式が変わる。', '辺 $BC$ の上では面積は一定。'],
           solution: [
-            `辺 $AB$ 上: 面積 $= \\frac{1}{2} \\times ${b} \\times 2t$`,
-            `辺 $CD$ 上: 残りの道のり $PD = ${2 * a + b} - 2t$ を高さにする。`,
-            `$t = ${t1}, ${t2}$`,
+            `辺 $AB$ 上: $\\frac{1}{2} \\times ${b} \\times 2t = ${s}$ より $t = ${t1}$`,
+            `辺 $BC$ 上: 面積は $${(a * b) / 2}$ cm$^2$ で一定なので、$${s}$ cm$^2$ にはならない。`,
+            `辺 $CD$ 上: 残りの道のり $PD = ${2 * a + b} - 2t$ を高さにして $\\frac{1}{2} \\times ${b} \\times (${2 * a + b} - 2t) = ${s}$ より $t = ${t2}$`,
+            `よって $t = ${t1}, ${t2}$`,
           ],
           params: { a, b, s },
         };
@@ -223,7 +231,7 @@ const unit: UnitDef = {
       id: 'triangle',
       title: '直線で囲まれた三角形',
       level: 'applied',
-      difficulty: 3,
+      difficulty: 2,
       make: (rng) => {
         const m1 = range(rng, 1, 4);
         const m2 = -range(rng, 1, 4);
@@ -266,7 +274,7 @@ const unit: UnitDef = {
       prompt: '$P(2,\\ 8)$、$A(-2,\\ 0)$、$B(10,\\ 0)$ がある。$P$ を通り $△PAB$ の面積を2等分する直線 $y = mx + n$ を求めよ。',
       fields: [val('m =', -4), val('n =', 16)],
       hints: ['$AB$ の中点を通る。', '$AB$ の中点と $P$ を通る直線の傾きを先に求める。'],
-      solution: ['$AB$ の中点は $(4, 0)$', '傾きは $\\frac{8 - 0}{2 - 4} = -4$', '$P$ を通るので $y = -4x + 16$'],
+      solution: ['$AB$ の中点は $(4, 0)$', '傾きは $\\frac{8 - 0}{2 - 4} = -4$', '$P$ を通るので $y = -4x + 16$', 'よって $m = -4$、$n = 16$'],
       params: {},
     },
     {
@@ -277,7 +285,7 @@ const unit: UnitDef = {
       prompt: '3直線 $y = x + 1$、$y = -2x + 7$、$y = ax$ が三角形を作らないような $a$ の値をすべて求めよ。',
       fields: [{ type: 'set', label: 'a =', answers: [surd(1), surd(-2), surd(3, 0, 1, 2)] }],
       hints: ['平行になる場合と、3本が1点で交わる場合がある。', 'まず $y = x + 1$ と $y = -2x + 7$ の交点を求める。'],
-      solution: ['平行: $a = 1, -2$', '1点で交わる: 2直線の交点 $(2, 3)$ を通るので $a = \\frac{3}{2}$'],
+      solution: ['平行: $a = 1, -2$', '1点で交わる: 2直線の交点 $(2, 3)$ を通るので $a = \\frac{3}{2}$', 'よって $a = 1,\\ -2,\\ \\frac{3}{2}$'],
       params: {},
     },
   ],

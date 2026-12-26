@@ -1,5 +1,5 @@
 import type { UnitDef } from '../types';
-import { geom, pick, range, root, surd, tex, val } from '../lib';
+import { geom, pick, range, root, surd, tex, val, sgn } from '../lib';
 
 const BASE = [2, 3, 5, 6, 7] as const;
 
@@ -124,7 +124,7 @@ const unit: UnitDef = {
           prompt: `$(\\sqrt{${r}} + ${a})(\\sqrt{${r}} ${bt})$ を計算せよ。`,
           fields: [val('値', answer)],
           hints: ['乗法公式を使う。$(\\sqrt{a})^2 = a$。', '$(x+a)(x+b)$ の形。根号の項どうし、整数の項どうしをまとめる。'],
-          solution: [`$${r} + (${a} ${bt})\\sqrt{${r}} + ${a} \\times (${b})$`, `$= ${tex(answer)}$`],
+          solution: [`$${r} + (${a} ${bt})\\sqrt{${r}} + ${a} \\times ${sgn(b)}$`, `$= ${tex(answer)}$`],
           params: { r, a, b },
         };
       },
@@ -170,7 +170,7 @@ const unit: UnitDef = {
       id: 'conjugate',
       title: '和と積を使う式の値',
       level: 'applied',
-      difficulty: 3,
+      difficulty: 2,
       make: (rng) => {
         const [p, q] = pick([[5, 2], [3, 2], [7, 3], [6, 5], [7, 5], [5, 3], [11, 7], [3, 1]] as const, rng);
         const diff = rng() < 0.5;
@@ -181,7 +181,7 @@ const unit: UnitDef = {
           fields: [val('値', value)],
           hints: [diff ? '$(x+y)(x-y)$ にする。' : '$x + y$ と $xy$ を先に求め、$(x+y)^2 - xy$ にする。', '$x$ と $y$ は根号の前の符号だけが違う。和・差・積が簡単になる。'],
           solution: diff
-            ? [`$x + y = 2${rt(p)}$、$x - y = 2 \\times ${rt(q)}$`, `$x^2 - y^2 = (x+y)(x-y) = 4\\sqrt{${p * q}}$`]
+            ? [`$x + y = 2${rt(p)}$、$x - y = ${q === 1 ? '2' : `2${rt(q)}`}$`, `$x^2 - y^2 = (x+y)(x-y) = 4\\sqrt{${p * q}}$`]
             : [`$x + y = 2${rt(p)}$、$xy = ${p - q}$`, `$(x+y)^2 - xy = ${4 * p} - ${p - q} = ${3 * p + q}$`],
           params: { p, q, diff: diff ? 1 : 0 },
         };
@@ -215,7 +215,7 @@ const unit: UnitDef = {
       id: 'b-count',
       title: '根号の大小と個数',
       level: 'applied',
-      difficulty: 3,
+      difficulty: 2,
       prompt: '$4 < \\sqrt{3n} < 6$ を満たす自然数 $n$ は何個あるか。',
       fields: [val('個数', 6, '個')],
       hints: ['すべて正なので2乗しても大小は変わらない。', '$16 < 3n < 36$ を満たす自然数 $n$ を数える。端は含まない。'],
@@ -226,7 +226,7 @@ const unit: UnitDef = {
       id: 'b-reciprocal',
       title: '逆数との和',
       level: 'applied',
-      difficulty: 3,
+      difficulty: 2,
       prompt: '$x = \\sqrt{5} - 2$ のとき、$x^2 + 4x + 7$ の値を求めよ。',
       fields: [val('値', 8)],
       hints: ['$x + 2 = \\sqrt{5}$ と移項して2乗する。', '$x^2 + 4x$ の値が分かれば、そのまま代入できる。'],
@@ -242,6 +242,21 @@ const unit: UnitDef = {
       fields: [val('値', surd(0, 1, 2, 2))],
       hints: ['分母をそろえる。', '$\\frac{3}{\\sqrt{2}}$ を有理化して、$\\sqrt{2}$ の何倍かにそろえる。'],
       solution: ['$\\frac{3\\sqrt{2}}{2} - \\frac{2\\sqrt{2}}{2}$', '$= \\frac{\\sqrt{2}}{2}$'],
+      params: {},
+    },
+    {
+      id: 'b-part-value',
+      title: '整数部分・小数部分を使う式の値',
+      level: 'applied',
+      difficulty: 3,
+      prompt: '$\\frac{2}{3 - \\sqrt{7}}$ の整数部分を $a$、小数部分を $b$ とするとき、$a^2 + b^2 + 4b - \\frac{3}{b}$ の値を求めよ。',
+      fields: [val('値', surd(26, -1, 7))],
+      hints: ['まず分母を有理化して、大きさを調べる。', '$b^2 + 4b$ は $(b+2)^2 - 4$。$\\frac{3}{b}$ はもう一度有理化する。'],
+      solution: [
+        '$\\frac{2}{3-\\sqrt{7}} = 3 + \\sqrt{7}$ で、$2 < \\sqrt{7} < 3$ より $a = 5$、$b = \\sqrt{7} - 2$',
+        '$b^2 + 4b = (b+2)^2 - 4 = 3$、$\\frac{3}{b} = \\frac{3}{\\sqrt{7}-2} = \\sqrt{7} + 2$',
+        'よって $25 + 3 - (\\sqrt{7} + 2) = 26 - \\sqrt{7}$',
+      ],
       params: {},
     },
   ],

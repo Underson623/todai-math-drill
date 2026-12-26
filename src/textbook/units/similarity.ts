@@ -1,19 +1,34 @@
 import type { UnitDef } from '../types';
 import { choice, frac, gcd, geom, pick, range, val } from '../lib';
 
-/** DE∥BC の三角形 */
-const pyramid = (k: number) =>
+/** DE∥BC の三角形。names は辺 AB, AC 上の点の名前 */
+const pyramid = (k: number, [d, e]: [string, string] = ['D', 'E']) =>
   geom({
-    points: { A: [3, 7], B: [0, 0], C: [10, 0], D: [3 - 3 * k, 7 - 7 * k], E: [3 + 7 * k, 7 - 7 * k] },
-    segments: ['AB', 'BC', 'CA', 'DE'],
-    alt: '三角形ABCで辺BCに平行な線分DE',
+    points: { A: [3, 7], B: [0, 0], C: [10, 0], [d]: [3 - 3 * k, 7 - 7 * k], [e]: [3 + 7 * k, 7 - 7 * k] },
+    segments: ['AB', 'BC', 'CA', [d, e]],
+    alt: `三角形ABCで辺BCに平行な線分${d}${e}`,
   });
 
-const sandglass = geom({
-  points: { A: [1, 6], B: [6, 6], C: [10, 0], D: [0, 0], O: [4, 4] },
-  segments: ['AB', 'CD', 'AC', 'BD'],
-  alt: 'AB∥DCで対角線が点Oで交わる図',
-});
+/** AB∥DC の砂時計型。長い方の辺を長く描く */
+const sandglass = (ab: number, cd: number) => {
+  // 短い方は長い方の 45〜80%（差が小さくても見分けられ、極端にもつぶれない）
+  const short = 10 * Math.min(0.8, Math.max(0.45, Math.min(ab, cd) / Math.max(ab, cd)));
+  const [top, bottom] = ab < cd ? [short, 10] : [10, short];
+  const t = top / (top + bottom);
+  const A: [number, number] = [(10 - top) / 2 - 1, 6];
+  const C: [number, number] = [(10 + bottom) / 2, 0];
+  return geom({
+    points: {
+      A,
+      B: [A[0] + top, 6],
+      C,
+      D: [C[0] - bottom, 0],
+      O: [A[0] + t * (C[0] - A[0]), 6 - 6 * t],
+    },
+    segments: ['AB', 'CD', 'AC', 'BD'],
+    alt: 'AB∥DCで対角線が点Oで交わる図',
+  });
+};
 
 /** 平行四辺形 ABCD と、辺 BC 上の点 E、BD と AE の交点 P */
 const parallelogram = (m: number, n: number) => {
@@ -122,7 +137,7 @@ const unit: UnitDef = {
         const ao = ab * k;
         return {
           prompt: `$AB ∥ DC$ で、$AC$ と $BD$ の交点を $O$ とする。$AB = ${ab}$、$DC = ${cd}$、$AO = ${ao}$ のとき、$OC$ の長さを求めよ。`,
-          figure: sandglass,
+          figure: sandglass(ab, cd),
           fields: [val('OC', cd * k)],
           hints: ['$△OAB$ ∽ $△OCD$。', '$A$ と $C$、$B$ と $D$ が対応する。$AO : OC = AB : CD$。'],
           solution: [`$AO : OC = AB : CD$`, `$${ao} : OC = ${ab} : ${cd}$ より $OC = ${cd * k}$`],
@@ -172,7 +187,7 @@ const unit: UnitDef = {
       id: 'relay',
       title: '平行四辺形の面積比リレー',
       level: 'applied',
-      difficulty: 3,
+      difficulty: 2,
       make: (rng) => {
         const [m, n] = pick([[3, 2], [2, 1], [1, 1], [3, 1], [1, 2], [2, 3], [4, 1], [1, 3]] as const, rng);
         const k = range(rng, 1, 5);
@@ -186,8 +201,8 @@ const unit: UnitDef = {
           hints: ['$AD ∥ BC$ の砂時計型を使う。', '$△ABD = △PBA + △PAD$。'],
           solution: [
             `$AP : PE = AD : BE = ${L} : ${m}$`,
-            `$△PBA = ${pbe} \\times \\frac{${L}}{${m}} = ${m * L * k}$`,
-            `$△PAD = ${pbe} \\times \\frac{${L * L}}{${m * m}} = ${L * L * k}$`,
+            `$△PBA = ${pbe} \\times ${m === 1 ? L : `\\frac{${L}}{${m}}`} = ${m * L * k}$`,
+            `$△PAD = ${pbe} \\times ${m === 1 ? L * L : `\\frac{${L * L}}{${m * m}}`} = ${L * L * k}$`,
             `平行四辺形 $= 2 \\times △ABD = ${total}$ cm$^2$`,
           ],
           params: { m, n, pbe },
@@ -256,6 +271,7 @@ const unit: UnitDef = {
           solution: [
             '$∠BAC = ∠CAD$（共通な角）と $∠ABC = ∠ACD$（仮定）より、2組の角がそれぞれ等しいので $△ABC$ ∽ $△ACD$。',
             `$AB : AC = AC : AD$ より $AC^2 = ${ab} \\times ${ad} = ${ac2}$。$AC > 0$ なので $AC = ${ac}$`,
+            `よって ア は「共通な角 ∠CAD」、イ は「∠ABC = ∠ACD」、ウ は「2組の角がそれぞれ等しい」、$AC = ${ac}$`,
           ],
           params: { ab, ad },
         };
@@ -269,10 +285,10 @@ const unit: UnitDef = {
       level: 'practice',
       difficulty: 2,
       prompt: '$△ABC$ の辺 $AB$、$AC$ の中点をそれぞれ $M$、$N$ とする。$BC = 14$ cm、$△AMN = 6$ cm$^2$ のとき、$MN$ の長さと台形 $MBCN$ の面積を求めよ。',
-      figure: pyramid(0.5),
+      figure: pyramid(0.5, ['M', 'N']),
       fields: [val('MN', 7, 'cm'), val('台形', 18, 'cm²')],
       hints: ['$△AMN$ ∽ $△ABC$ で相似比は $1 : 2$。', '中点連結定理で $MN$。面積比 $1 : 4$ から台形は全体の残り。'],
-      solution: ['$MN = \\frac{1}{2}BC = 7$', '$△ABC = 24$ なので台形は $24 - 6 = 18$'],
+      solution: ['$MN = \\frac{1}{2}BC = 7$', '$△ABC = 24$ なので台形は $24 - 6 = 18$', 'よって $MN = 7$ cm、台形の面積は $18$ cm$^2$'],
       params: {},
     },
     {
@@ -290,11 +306,32 @@ const unit: UnitDef = {
       id: 'b-trapezoid-line',
       title: '台形内の平行線',
       level: 'applied',
-      difficulty: 3,
+      difficulty: 2,
       prompt: '$AD ∥ BC$ の台形 $ABCD$ で $AD = 3$、$BC = 9$。対角線の交点 $P$ を通り $BC$ に平行な直線が辺 $AB$、$DC$ と交わる点を $E$、$F$ とする。$EF$ の長さを求めよ。',
       fields: [val('EF', frac(9, 2))],
       hints: ['$AP : PC = 1 : 3$。', '$EP$ と $PF$ を別々に求める。'],
       solution: ['$EP = 9 \\times \\frac{1}{4} = \\frac{9}{4}$', '$PF = \\frac{9}{4}$ なので $EF = \\frac{9}{2}$'],
+      params: {},
+    },
+    {
+      id: 'b-cevians',
+      title: '2本の線分の交点と面積',
+      level: 'applied',
+      difficulty: 3,
+      prompt: '$△ABC$ の辺 $AB$ 上に $AD : DB = 1 : 2$ の点 $D$、辺 $AC$ 上に $AE : EC = 3 : 1$ の点 $E$ をとり、$BE$ と $CD$ の交点を $P$ とする。$BP : PE$ を求めよ。また、$△ABC = 45$ cm$^2$ のとき $△PBC$ の面積を求めよ。',
+      figure: geom({
+        points: { A: [3, 8], B: [0, 0], C: [10, 0], D: [2, 16 / 3], E: [8.25, 2], P: [22 / 3, 16 / 9] },
+        segments: ['AB', 'BC', 'CA', 'BE', 'CD'],
+        alt: '三角形ABCで線分BEとCDが点Pで交わる図',
+      }),
+      fields: [{ type: 'ratio', label: 'BP : PE', answer: [8, 1] }, val('△PBC', 10, 'cm²')],
+      hints: ['点 $E$ を通り $CD$ に平行な線を引き、$AB$ との交点を考える。', '$BP : PE$ が分かれば、$△PBC$ は $△EBC$ のうち $BP : BE$ の分。'],
+      solution: [
+        '$E$ を通り $CD$ に平行な直線と $AB$ の交点を $F$ とすると $AF : FD = AE : EC = 3 : 1$',
+        '$AD = 4k$ とすると $DB = 8k$、$FD = k$。$BP : PE = BD : DF = 8 : 1$',
+        '$△EBC = 45 \\times \\frac{1}{4} = \\frac{45}{4}$、$△PBC = \\frac{45}{4} \\times \\frac{8}{9} = 10$',
+        'よって $BP : PE = 8 : 1$、$△PBC = 10$ cm$^2$',
+      ],
       params: {},
     },
   ],

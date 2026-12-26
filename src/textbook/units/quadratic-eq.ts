@@ -198,7 +198,7 @@ const unit: UnitDef = {
       id: 'path',
       title: '通路の幅（解の吟味）',
       level: 'applied',
-      difficulty: 3,
+      difficulty: 2,
       make: (rng) => {
         let w = 0;
         let h = 0;
@@ -254,7 +254,7 @@ const unit: UnitDef = {
       prompt: '$x$ の2次方程式 $x^2 + ax - 12 = 0$ の解の1つが $x = 2$ である。$a$ の値と、もう1つの解を求めよ。',
       fields: [val('a =', 4), val('もう1つの解', -6)],
       hints: ['$x = 2$ を代入すると $a$ が決まる。', '$a$ を入れた方程式を因数分解すると、もう1つの解が出る。'],
-      solution: ['$4 + 2a - 12 = 0$ より $a = 4$', '$x^2 + 4x - 12 = (x-2)(x+6) = 0$ より、もう1つは $x = -6$'],
+      solution: ['$4 + 2a - 12 = 0$ より $a = 4$', '$x^2 + 4x - 12 = (x-2)(x+6) = 0$ より、もう1つは $x = -6$', 'よって $a = 4$、もう1つの解は $x = -6$'],
       params: {},
     },
     {
@@ -286,7 +286,7 @@ const unit: UnitDef = {
       id: 'b-count',
       title: '解の個数',
       level: 'applied',
-      difficulty: 3,
+      difficulty: 2,
       prompt: '2次方程式 $x^2 - 6x + k = 0$ の解がただ1つになるような定数 $k$ の値を求め、そのときの解を答えよ。',
       fields: [val('k =', 9), val('解 x =', 3)],
       hints: ['左辺が $(x - p)^2$ の形になる。', '$(x-3)^2 = x^2 - 6x + 9$ と定数項を比べる。'],

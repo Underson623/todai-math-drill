@@ -43,4 +43,10 @@ export default {
     near(n(ans[0]), x * x + 4 * x + 7);
   },
   'b-halves': (_p, ans) => near(n(ans[0]), 3 / S(2) - S(2)),
+  'b-part-value': (_p, ans) => {
+    const v = 2 / (3 - S(7));
+    const a = Math.floor(v);
+    const b = v - a;
+    near(n(ans[0]), a * a + b * b + 4 * b - 3 / b);
+  },
 } satisfies Record<string, Verifier>;

@@ -1,4 +1,4 @@
-import type { BankProblem, Generator, TbProblem, UnitDef } from './types';
+import type { BankProblem, Field, Generator, TbProblem, UnitDef } from './types';
 import { makeRng } from './rng';
 
 // units/ にファイルを置くだけで単元が増える（画面の変更は不要）
@@ -20,10 +20,25 @@ export function sourceId(unitId: string, localId: string): string {
   return `${unitId}/${localId}`;
 }
 
+/** 選択肢を並べ替えて正解の番号を付け替える。同じシードなら同じ並びになる */
+function shuffleChoices(fields: Field[], seed: string): Field[] {
+  const rng = makeRng(`${seed}/choices`);
+  return fields.map((f) => {
+    if (f.type !== 'choice') return f;
+    const order = f.options.map((_, i) => i);
+    for (let i = order.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(rng() * (i + 1));
+      [order[i], order[j]] = [order[j]!, order[i]!];
+    }
+    return { ...f, options: order.map((i) => f.options[i]!), correct: order.indexOf(f.correct) };
+  });
+}
+
 export function fromGenerator(unit: UnitDef, gen: Generator, seed: string): TbProblem {
   const content = gen.make(makeRng(`${unit.id}/${gen.id}/${seed}`));
   return {
     ...content,
+    fields: shuffleChoices(content.fields, `${unit.id}/${gen.id}/${seed}`),
     key: `${unit.id}/${gen.id}:${JSON.stringify(content.params)}`,
     unitId: unit.id,
     sourceId: sourceId(unit.id, gen.id),
@@ -34,9 +49,15 @@ export function fromGenerator(unit: UnitDef, gen: Generator, seed: string): TbPr
   };
 }
 
-export function fromBank(unit: UnitDef, item: BankProblem): TbProblem {
+export function fromBank(unit: UnitDef, item: BankProblem, seed = ''): TbProblem {
   const { id, ...rest } = item;
-  return { ...rest, key: `${unit.id}/${id}`, unitId: unit.id, sourceId: sourceId(unit.id, id) };
+  return {
+    ...rest,
+    fields: shuffleChoices(rest.fields, `${unit.id}/${id}/${seed}`),
+    key: `${unit.id}/${id}`,
+    unitId: unit.id,
+    sourceId: sourceId(unit.id, id),
+  };
 }
 
 /** 生成器・固定問題の ID から問題を作り直す */
@@ -47,7 +68,7 @@ export function problemFromSource(source: string, seed: string): TbProblem | nul
   const gen = unit.generators.find((g) => g.id === localId);
   if (gen) return fromGenerator(unit, gen, seed);
   const item = unit.bank.find((b) => b.id === localId);
-  return item ? fromBank(unit, item) : null;
+  return item ? fromBank(unit, item, seed) : null;
 }
 
 /** 練習・応用の次の1問。生成問題と固定問題を混ぜ、直近に出した問題を避ける */
@@ -65,7 +86,7 @@ export function nextProblem(
     pool.push(make, make);
   }
   for (const item of unit.bank.filter((b) => b.level === level)) {
-    pool.push(() => fromBank(unit, item));
+    pool.push(() => fromBank(unit, item, `${seed}-${rng()}`));
   }
   const recent = new Set(recentKeys.slice(-Math.max(1, Math.min(6, pool.length - 1))));
   const lastSource = recentKeys.at(-1)?.split(':')[0];

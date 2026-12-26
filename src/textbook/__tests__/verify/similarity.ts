@@ -1,5 +1,5 @@
 import { expect } from 'vitest';
-import { area, dist, n, near, str, type Verifier } from './helpers';
+import { area, dist, list, n, near, str, type Verifier } from './helpers';
 import { angle, circleMeet, lineMeet, type P2 } from './geometry';
 
 const lerp = (p: P2, q: P2, t: number): P2 => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
@@ -96,5 +96,16 @@ export default {
     const E = lineMeet(A, B, P, [P[0] + 1, P[1]]);
     const F = lineMeet(D, C, P, [P[0] + 1, P[1]]);
     near(n(ans[0]), dist(E, F));
+  },
+  'b-cevians': (_p, ans) => {
+    const A: P2 = [2, 9];
+    const B: P2 = [0, 0];
+    const C: P2 = [11, 0];
+    const D = lerp(A, B, 1 / 3);
+    const E = lerp(A, C, 3 / 4);
+    const P = lineMeet(B, E, C, D);
+    const [bp, pe] = list(ans[0]);
+    near(bp! / pe!, dist(B, P) / dist(P, E));
+    near(n(ans[1]), (45 * area([P, B, C])) / area([A, B, C]));
   },
 } satisfies Record<string, Verifier>;

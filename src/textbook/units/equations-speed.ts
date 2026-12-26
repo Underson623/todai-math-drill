@@ -1,5 +1,5 @@
 import type { UnitDef } from '../types';
-import { frac, linear, nonZero, pick, range, tape, term, val } from '../lib';
+import { frac, gcd, linear, nonZero, pick, range, tape, term, val } from '../lib';
 
 /** ax + by の表示 */
 const lhs = (a: number, b: number) => `${term(a, 'x', true)}${term(b, 'y')}`;
@@ -80,14 +80,28 @@ const unit: UnitDef = {
         const d = -range(rng, 1, 5);
         const e = a * x + b * y;
         const f = c * x + d * y;
+        // y の係数の最小公倍数にそろえる
+        const m1 = -d / gcd(b, -d);
+        const m2 = b / gcd(b, -d);
+        const reducedA = a * m1 + c * m2;
+        const reducedE = e * m1 + f * m2;
+        const how =
+          m1 === 1 && m2 === 1
+            ? '2つの式をそのまま足すと $y$ が消える。'
+            : m1 === 1
+              ? `2つ目を $${m2}$ 倍して、1つ目に足すと $y$ が消える。`
+              : m2 === 1
+                ? `1つ目を $${m1}$ 倍して、2つ目に足すと $y$ が消える。`
+                : `1つ目を $${m1}$ 倍、2つ目を $${m2}$ 倍して足すと $y$ が消える。`;
         return {
           prompt: `連立方程式を解け。\n$${lhs(a, b)} = ${e}$\n$${lhs(c, d)} = ${f}$`,
           fields: [val('x =', x), val('y =', y)],
           hints: ['$y$ の係数の符号が逆なので、そろえて足す。', '消したい文字の係数の絶対値を、何倍かしてそろえる。'],
           solution: [
-            `1つ目を $${-d}$ 倍、2つ目を $${b}$ 倍して足すと $y$ が消える。`,
-            `$${a * -d + c * b}x = ${e * -d + f * b}$ より $x = ${x}$`,
+            how,
+            reducedA === 1 ? `$x = ${x}$` : `$${reducedA}x = ${reducedE}$ より $x = ${x}$`,
             `1つ目の式に代入して $y = ${y}$`,
+            `よって $x = ${x}$、$y = ${y}$`,
           ],
           params: { a, b, c, d, e, f },
         };
@@ -113,8 +127,11 @@ const unit: UnitDef = {
           hints: ['1つ目の右辺をかっこに入れて代入する。', '$x$ だけの方程式になったら解き、1つ目の式に戻して $y$ を出す。'],
           solution: [
             `$${a === 1 ? '' : a}x ${b < 0 ? '-' : '+'} ${Math.abs(b) === 1 ? '' : Math.abs(b)}(${linear(m, k)}) = ${e}$`,
-            `整理して $${a + b * m === 1 ? '' : a + b * m === -1 ? '-' : a + b * m}x = ${e - b * k}$ より $x = ${x}$`,
+            a + b * m === 1
+              ? `整理して $x = ${x}$`
+              : `整理して $${a + b * m === -1 ? '-' : a + b * m}x = ${e - b * k}$ より $x = ${x}$`,
             `1つ目の式に代入して $y = ${y}$`,
+            `よって $x = ${x}$、$y = ${y}$`,
           ],
           params: { m, k, a, b, e },
         };
@@ -169,6 +186,7 @@ const unit: UnitDef = {
             `$x + y = ${lap / meet}$ …①、$x - y = ${lap / overtake}$ …②`,
             `① と ② を足すと $2x = ${2 * x}$ より $x = ${x}$`,
             `① に代入して $y = ${y}$`,
+            `よって A は分速 $${x}$ m、B は分速 $${y}$ m`,
           ],
           params: { lap, meet, overtake },
         };
@@ -178,7 +196,7 @@ const unit: UnitDef = {
       id: 'bridge',
       title: '電車の通過',
       level: 'applied',
-      difficulty: 3,
+      difficulty: 2,
       make: (rng) => {
         const v = range(rng, 12, 30);
         const len = range(rng, 6, 18) * 10;
@@ -199,7 +217,7 @@ const unit: UnitDef = {
       id: 'slope',
       title: '上りと下りの往復',
       level: 'applied',
-      difficulty: 3,
+      difficulty: 2,
       make: (rng) => {
         const up = pick([2, 3], rng);
         const down = pick([4, 6], rng);
@@ -238,18 +256,33 @@ const unit: UnitDef = {
       prompt: '2けたの自然数がある。各位の数の和は $11$ で、十の位と一の位を入れかえた数は元の数より $27$ 大きい。元の数を求めよ。',
       fields: [val('元の数', 47)],
       hints: ['十の位を $a$、一の位を $b$ とすると元の数は $10a + b$。', '入れかえた数は $10b + a$。「和」と「差」で式を2本作る。'],
-      solution: ['$a + b = 11$、$(10b + a) - (10a + b) = 27$', '$b - a = 3$ より $a = 4, b = 7$'],
+      solution: ['$a + b = 11$、$(10b + a) - (10a + b) = 27$', '$b - a = 3$ より $a = 4, b = 7$', 'よって元の数は $47$'],
       params: {},
     },
     {
       id: 'b-meet-time',
       title: '出発時刻がずれる追いつき',
       level: 'applied',
-      difficulty: 3,
+      difficulty: 2,
       prompt: '弟が分速 $60$ m で家を出て $8$ 分後に、兄が分速 $180$ m の自転車で追いかけた。兄は家を出て何分後に追いつくか。また、家から何 m の地点か。',
       fields: [val('時間', 4, '分後'), val('地点', 720, 'm')],
       hints: ['追いつくとき、2人の家からの道のりは等しい。', '兄が出てから $t$ 分後とすると、弟は $t + 8$ 分歩いている。'],
       solution: ['$60(t + 8) = 180t$', '$t = 4$、道のりは $180 \\times 4 = 720$ m'],
+      params: {},
+    },
+    {
+      id: 'b-after-meet',
+      title: '出会った後の時間から求める',
+      level: 'applied',
+      difficulty: 3,
+      prompt: 'A は P 地点から Q 地点へ、B は Q 地点から P 地点へ、同時に出発してそれぞれ一定の速さで歩いた。2人が出会ってから、A は $4$ 分後に Q に着き、B は $9$ 分後に P に着いた。出発してから出会うまでの時間と、A が P から Q まで歩くのにかかった時間を求めよ。',
+      fields: [val('出会うまで', 6, '分'), val('A の全体', 10, '分')],
+      hints: ['出会うまでの時間を $t$ 分、A と B の分速を $a, b$ とする。', '出会った後に A が歩く道のりは、出会うまでに B が歩いた道のりと同じ。B についても同様。'],
+      solution: [
+        '出会うまでを $t$ 分、分速を $a, b$ とすると $4a = bt$、$9b = at$',
+        '2式の辺どうしをかけると $36ab = abt^2$、$ab > 0$ より $t^2 = 36$、$t > 0$ なので $t = 6$',
+        'よって出会うまで $6$ 分、A の全体は $6 + 4 = 10$ 分',
+      ],
       params: {},
     },
   ],

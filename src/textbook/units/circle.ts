@@ -1,5 +1,5 @@
 import type { Content, UnitDef } from '../types';
-import { choice, frac, geom, pick, range, val } from '../lib';
+import { choice, frac, geom, pick, range, tex, val } from '../lib';
 import type { Pt } from '../figures';
 
 const on = (deg: number): Pt => [
@@ -81,10 +81,11 @@ const unit: UnitDef = {
       why: [
         '$O$ と $P$ を結んで延長すると、$△OPA$ と $△OPB$ はどちらも半径を2辺にもつ二等辺三角形。',
         '二等辺三角形の外角は底角の2倍。2つ分を合わせると中心角が円周角の2倍になる。',
+        '$O$ が $∠APB$ の外側にあるときは、同じ2倍の関係を2つの角の差にとる。',
       ],
       figure: centralFigure(110),
-      ng: '弦の交点 $P$ を中心と思い込み、$∠DPC$ の半分を円周角にする',
-      ok: '中心角は頂点が中心 $O$ の角だけ。$P$ は弦の交点',
+      ng: '中心 $O$ でない点を頂点にする角を中心角とみなして、半分にする',
+      ok: '中心角は頂点が中心 $O$ の $∠AOB$ だけ。$∠APB = \\frac{1}{2}∠AOB$',
     },
     {
       title: '直径の上の円周角は90°',
@@ -225,7 +226,12 @@ const unit: UnitDef = {
           figure: chordFigure(a, b, c, d),
           ...chordProof(),
           hints: ['$∠PAD$ は弧 $CD$ を見込んでいる。', '弧 $CD$ を見込むもう1つの角は、頂点が $B$。'],
-          solution: ['① $∠PAD = ∠PBC$（弧 $CD$ に対する円周角）', '② $∠APD = ∠BPC$（対頂角）', '①、②より、2組の角がそれぞれ等しいので $△PAD$ ∽ $△PBC$。'],
+          solution: [
+            '① $∠PAD = ∠PBC$（弧 $CD$ に対する円周角）',
+            '② $∠APD = ∠BPC$（対頂角）',
+            '①、②より、2組の角がそれぞれ等しいので $△PAD$ ∽ $△PBC$。',
+            'よって ア は「∠PBC」、イ は「弧CDに対する円周角」、ウ は「対頂角」、エ は「2組の角がそれぞれ等しい」',
+          ],
           params: { a, b, c, d },
         };
       },
@@ -248,7 +254,8 @@ const unit: UnitDef = {
             `$PA = \\sqrt{${y}^2 + ${x}^2} = ${z}$`,
             `$△PAC$ ∽ $△PBD$ で相似比は $CP : DP = 1 : ${m}$`,
             `$PB = ${z} \\times ${m} = ${m * z}$`,
-            `$△PAC = \\frac{1}{2} \\times ${x} \\times ${y}$ の $${m * m}$ 倍が $△PBD$`,
+            `$△PBD$ は $△PAC$ の $${m * m}$ 倍なので $\\frac{1}{2} \\times ${x} \\times ${y} \\times ${m * m} = ${tex(frac(m * m * x * y, 2))}$`,
+            `よって $PB = ${m * z}$、$△PBD = ${tex(frac(m * m * x * y, 2))}$`,
           ],
           params: { ac: y, cp: x, pd },
         };
@@ -289,7 +296,12 @@ const unit: UnitDef = {
         checklist: ['二等分線から角の等しさを書いた', '円周角の弧を正しく書いた', '頂点の対応順が合っている', '相似条件を定型文で書いた'],
       },
       hints: ['$∠ADB$ と同じ弧 $AB$ を見込む角は、頂点が $C$。', '$AD$ は $∠BAC$ の二等分線なので、等しい角の組がまず1つできる。'],
-      solution: ['① $∠BAD = ∠EAC$（$AD$ は $∠BAC$ の二等分線）', '② $∠ADB = ∠ACE$（弧 $AB$ に対する円周角）', '①、②より、2組の角がそれぞれ等しいので $△ABD$ ∽ $△AEC$。'],
+      solution: [
+        '① $∠BAD = ∠EAC$（$AD$ は $∠BAC$ の二等分線）',
+        '② $∠ADB = ∠ACE$（弧 $AB$ に対する円周角）',
+        '①、②より、2組の角がそれぞれ等しいので $△ABD$ ∽ $△AEC$。',
+        'よって ア は「∠EAC」、イ は「ADは∠BACの二等分線」、ウ は「∠ACE」',
+      ],
       params: {},
     },
     {
@@ -300,18 +312,18 @@ const unit: UnitDef = {
       prompt: '$△ABC$ が円に内接し、$∠BAC$ の二等分線が辺 $BC$ と点 $E$、円と点 $D$ で交わる。$AB = 6$、$AC = 4$、$AE = 3$ のとき、$AD$ と、面積比 $△ABD : △AEC$ を求めよ。',
       fields: [val('AD', 8), { type: 'ratio', label: '△ABD : △AEC', answer: [4, 1] }],
       hints: ['$△ABD$ ∽ $△AEC$。', '対応は $AB$ と $AE$、$AD$ と $AC$。'],
-      solution: ['$AB : AE = AD : AC$ → $6 : 3 = AD : 4$ より $AD = 8$', '相似比 $2 : 1$ なので面積比は $4 : 1$'],
+      solution: ['$AB : AE = AD : AC$ → $6 : 3 = AD : 4$ より $AD = 8$', '相似比 $2 : 1$ なので面積比は $4 : 1$', 'よって $AD = 8$、$△ABD : △AEC = 4 : 1$'],
       params: {},
     },
     {
       id: 'b-tangent-like',
       title: '弦の長さと三平方',
       level: 'applied',
-      difficulty: 3,
+      difficulty: 2,
       prompt: '半径 $5$ の円で、中心からの距離が $3$ の弦 $AB$ がある。$AC$ が直径となる点 $C$ をとるとき、$AB$ と $BC$ の長さを求めよ。',
       fields: [val('AB', 8), val('BC', 6)],
       hints: ['中心から弦に下ろした垂線は弦を2等分する。', '$AC$ が直径なので $∠ABC = 90^\\circ$。'],
-      solution: ['$AB = 2\\sqrt{5^2 - 3^2} = 8$', '$BC = \\sqrt{10^2 - 8^2} = 6$（中点連結定理で $3$ の2倍でもある）'],
+      solution: ['$AB = 2\\sqrt{5^2 - 3^2} = 8$', '$BC = \\sqrt{10^2 - 8^2} = 6$（中点連結定理で $3$ の2倍でもある）', 'よって $AB = 8$、$BC = 6$'],
       params: {},
     },
   ],

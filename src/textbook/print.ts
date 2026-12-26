@@ -65,7 +65,7 @@ function supply(unit: UnitDef, level: Level, seed: string, used: Set<string>, wa
     ...unit.generators
       .filter((g) => g.level === level)
       .map((g) => (n: number) => fromGenerator(unit, g, `${seed}-${n}`)),
-    ...unit.bank.filter((b) => b.level === level).map((b) => () => fromBank(unit, b)),
+    ...unit.bank.filter((b) => b.level === level).map((b) => () => fromBank(unit, b, seed)),
   ]
     .map((make) => ({ make, order: rng() }))
     .sort((a, b) => a.order - b.order)

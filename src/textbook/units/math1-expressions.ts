@@ -1,5 +1,5 @@
 import type { UnitDef } from '../types';
-import { choice, expr, gcd, nonZero, pick, quad, range, set, surd, term, val } from '../lib';
+import { choice, expr, gcd, nonZero, pick, quad, range, set, surd, term, tex, val } from '../lib';
 
 const lin = (a: number, b: number, v = 'x') => `(${a === 1 ? '' : a}${v}${b < 0 ? '-' : '+'}${Math.abs(b)})`;
 const shown = (a: number, b: number) => `(${a === 1 ? '' : a}x ${term(b, '')})`;
@@ -91,7 +91,7 @@ const unit: UnitDef = {
       id: 'inequality',
       title: '1次不等式',
       level: 'practice',
-      difficulty: 1,
+      difficulty: 2,
       make: (rng) => {
         const a = nonZero(rng, -6, 6);
         const x = range(rng, -8, 8);
@@ -102,7 +102,11 @@ const unit: UnitDef = {
           prompt: `不等式 $${a === 1 ? '' : a === -1 ? '-' : a}x ${term(b, '')} > ${c}$ を解け。`,
           fields: [choice('向き', ['x > □', 'x < □'], greater ? 'x > □' : 'x < □'), val('□', x)],
           hints: ['負の数で割ると不等号の向きが逆になる。', '定数を右辺に移項してから、$x$ の係数で両辺を割る。'],
-          solution: [`定数を移項して $${a === 1 ? '' : a === -1 ? '-' : a}x > ${c - b}$`, a < 0 ? `負の数 $${a}$ で割るので向きが逆になり $x < ${x}$` : `$x > ${x}$`],
+          solution: [
+            `定数を移項して $${a === 1 ? '' : a === -1 ? '-' : a}x > ${c - b}$`,
+            a < 0 ? `負の数 $${a}$ で割るので向きが逆になる。` : '正の数で割るので向きはそのまま。',
+            `よって $x ${greater ? '>' : '<'} ${x}$。向きは「x ${greater ? '>' : '<'} □」で、□ $= ${x}$`,
+          ],
           params: { a, b, c },
         };
       },
@@ -138,7 +142,13 @@ const unit: UnitDef = {
           prompt: `$x = ${rt(p)} + ${rt(q)}$、$y = ${rt(p)} - ${rt(q)}$ のとき、$${cube ? 'x^3 + y^3' : 'x^2 + y^2'}$ の値を求めよ。`,
           fields: [val('値', value)],
           hints: ['$x+y$ と $xy$ を先に求める。', '$x^2 + y^2$ や $x^3 + y^3$ を、$x+y$ と $xy$ だけの式に直す。'],
-          solution: [`$x + y = 2${rt(p)}$、$xy = ${p - q}$`, cube ? '$(x+y)^3 - 3xy(x+y)$ に代入する。' : '$(x+y)^2 - 2xy$ に代入する。'],
+          solution: [
+            `$x + y = 2${rt(p)}$、$xy = ${p - q}$`,
+            cube
+              ? `$(x+y)^3 - 3xy(x+y) = (2${rt(p)})^3 - 3 \\times ${p - q} \\times 2${rt(p)}$`
+              : `$(x+y)^2 - 2xy = (2${rt(p)})^2 - 2 \\times ${p - q}$`,
+            `よって $${cube ? 'x^3 + y^3' : 'x^2 + y^2'} = ${tex(value)}$`,
+          ],
           params: { p, q, cube: cube ? 1 : 0 },
         };
       },
@@ -169,7 +179,7 @@ const unit: UnitDef = {
       id: 'double-root',
       title: '二重根号',
       level: 'applied',
-      difficulty: 3,
+      difficulty: 2,
       make: (rng) => {
         const [p, q] = pick([[3, 2], [5, 2], [5, 3], [7, 2], [7, 3], [6, 5], [7, 5], [10, 3], [11, 2], [13, 2]] as const, rng);
         const minus = rng() < 0.5;
@@ -186,8 +196,12 @@ const unit: UnitDef = {
         return {
           prompt: `$${given}$ の二重根号をはずせ。`,
           fields: [choice('値', options, minus ? `√${p} − √${q}` : `√${p} + √${q}`)],
-          hints: ['足して根号の外の数、かけて中の数になる2数を探す。', '根号の値は0以上。'],
-          solution: [`$(${answer})^2 = ${s} ${minus ? '-' : '+'} 2\\sqrt{${prod}}$`, `$= ${answer}$ が答え。`],
+          hints: ['$\\sqrt{s \\pm 2\\sqrt{p}}$ の形は、足して $s$、かけて $p$ になる2数を探す。', '根号の値は0以上。'],
+          solution: [
+            `足して $${s}$、かけて $${prod}$ の2数は $${p}$ と $${q}$。`,
+            `$(${answer})^2 = ${s} ${minus ? '-' : '+'} 2\\sqrt{${prod}}$ で、$${answer} > 0$`,
+            `よって「√${p} ${minus ? '−' : '+'} √${q}」`,
+          ],
           params: { s, prod, minus: minus ? 1 : 0 },
         };
       },
@@ -236,18 +250,18 @@ const unit: UnitDef = {
       prompt: '$(x + y + 2)^2$ を展開せよ。',
       fields: [expr('展開', 'x^2+y^2+2xy+4x+4y+4', 'expanded')],
       hints: ['$A = x + y$ と置く。', '$(A+2)^2$ を展開してから $A$ を戻す。'],
-      solution: ['$A = x + y$ と置くと $(A + 2)^2 = A^2 + 4A + 4$', '$A$ を戻して $x^2 + 2xy + y^2 + 4x + 4y + 4$'],
+      solution: ['$A = x + y$ と置くと $(A + 2)^2 = A^2 + 4A + 4$', '$A$ を戻して $x^2 + 2xy + y^2 + 4x + 4y + 4$', 'よって $x^2+y^2+2xy+4x+4y+4$'],
       params: {},
     },
     {
       id: 'b-reciprocal',
       title: '逆数の対称式',
       level: 'applied',
-      difficulty: 3,
+      difficulty: 2,
       prompt: '$x + \\frac{1}{x} = 4$ のとき、$x^2 + \\frac{1}{x^2}$ と $x^3 + \\frac{1}{x^3}$ の値を求めよ。',
       fields: [val('2乗の和', 14), val('3乗の和', 52)],
       hints: ['$x \\times \\frac{1}{x} = 1$。', '和を2乗・3乗して展開すると、余分な項は $x \\times \\frac{1}{x}$ で数になる。'],
-      solution: ['$4^2 - 2 = 14$', '$4^3 - 3 \\times 4 = 52$'],
+      solution: ['$4^2 - 2 = 14$', '$4^3 - 3 \\times 4 = 52$', 'よって2乗の和は $14$、3乗の和は $52$'],
       params: {},
     },
     {
@@ -265,11 +279,11 @@ const unit: UnitDef = {
       id: 'b-part',
       title: '有理化と整数部分',
       level: 'applied',
-      difficulty: 3,
+      difficulty: 2,
       prompt: '$\\frac{2}{\\sqrt{3} - 1}$ の整数部分を $a$、小数部分を $b$ とするとき、$a$ と $b$ を求めよ。',
       fields: [val('a =', 2), val('b =', surd(-1, 1, 3))],
       hints: ['分母を有理化する。', '有理化した値が、どの整数とどの整数の間かを調べる。'],
-      solution: ['$\\frac{2(\\sqrt{3}+1)}{2} = \\sqrt{3} + 1$', '$a = 2$、$b = \\sqrt{3} - 1$'],
+      solution: ['$\\frac{2(\\sqrt{3}+1)}{2} = \\sqrt{3} + 1$', '$\\sqrt{3} + 1 = 2.73\\ldots$ なので整数部分は $2$', 'よって $a = 2$、$b = -1 + \\sqrt{3}$'],
       params: {},
     },
   ],

@@ -218,11 +218,13 @@ const unit: UnitDef = {
       id: 'salt',
       title: '食塩水を混ぜる',
       level: 'applied',
-      difficulty: 3,
+      difficulty: 2,
       make: (rng) => {
         const low = range(rng, 2, 8);
         const high = low + range(rng, 4, 12);
-        const mid = range(rng, low + 1, high - 1);
+        // ちょうど中間の濃度は等量ずつになり、式を立てなくても解けるので避ける
+        let mid = range(rng, low + 1, high - 1);
+        while (2 * mid === low + high) mid = range(rng, low + 1, high - 1);
         const k = range(rng, 2, 8) * 10;
         const x = (high - mid) * k;
         const y = (mid - low) * k;
@@ -260,7 +262,7 @@ const unit: UnitDef = {
       difficulty: 2,
       prompt: '定価 $2000$ 円の品物を $20\\%$ 値上げしたあと、$20\\%$ 値引きした。今の値段は何円か。',
       fields: [val('値段', 1920, '円')],
-      hints: ['2回目の割合のもとは、値上げ後の値段。', '$20\\%$ 値上げは $\\times 1.2$ ではなく $\\times \\frac{6}{5}$ と分数で計算できる。'],
+      hints: ['2回目の割合のもとは、値上げ後の値段。', '$20\\%$ 値上げは $\\times 1.2$。分数で $\\times \\frac{6}{5}$ と書いて計算してもよい。'],
       solution: ['$2000 \\times \\frac{6}{5} = 2400$', '$2400 \\times \\frac{4}{5} = 1920$ 円'],
       params: {},
     },
@@ -268,7 +270,7 @@ const unit: UnitDef = {
       id: 'b-give',
       title: '比が変わるやりとり',
       level: 'applied',
-      difficulty: 3,
+      difficulty: 2,
       prompt: '姉と妹の持っている金額の比は $5 : 3$ である。姉が妹に $400$ 円わたすと、比は $1 : 1$ になった。はじめの姉の金額を求めよ。',
       fields: [val('姉', 2000, '円')],
       hints: ['合計は変わらない。', 'はじめを $5k$ 円と $3k$ 円とおく。'],
@@ -279,11 +281,27 @@ const unit: UnitDef = {
       id: 'b-students',
       title: '男女の増減',
       level: 'applied',
-      difficulty: 3,
+      difficulty: 2,
       prompt: 'ある部の昨年の部員は $35$ 人だった。今年は男子が $20\\%$ 増え、女子が $20\\%$ 減って、全体で $1$ 人増えた。昨年の男子は何人か。',
       fields: [val('昨年の男子', 20, '人')],
       hints: ['昨年の男子を $x$ 人、女子を $35 - x$ 人とする。', '増減した人数だけで式を作る。'],
       solution: ['$\\frac{1}{5}x - \\frac{1}{5}(35 - x) = 1$', '$x - (35 - x) = 5$ より $x = 20$'],
+      params: {},
+    },
+    {
+      id: 'b-salt-draw',
+      title: '食塩水をくみ出して水を加える',
+      level: 'applied',
+      difficulty: 3,
+      prompt: '濃度 $10\\%$ の食塩水が $100$ g ある。まず $x$ g をくみ出して同じ重さの水を加え、よく混ぜる。次に $2x$ g をくみ出して同じ重さの水を加えたところ、濃度は $\\frac{24}{5}\\%$ になった。$x$ の値を求めよ。',
+      fields: [val('x =', 20)],
+      hints: ['くみ出すと食塩も同じ割合で減り、水を加えても食塩は増えない。', '残る食塩の割合は1回目が $\\frac{100-x}{100}$、2回目が $\\frac{100-2x}{100}$。解は範囲で吟味する。'],
+      solution: [
+        '食塩の重さは $10 \\times \\frac{100-x}{100} \\times \\frac{100-2x}{100} = \\frac{24}{5}$',
+        '整理して $(100-x)(100-2x) = 4800$、$x^2 - 150x + 2600 = 0$',
+        '$(x-20)(x-130) = 0$ で、$0 < 2x < 100$ より $x = 130$ は不適。',
+        'よって $x = 20$',
+      ],
       params: {},
     },
   ],

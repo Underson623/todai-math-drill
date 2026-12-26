@@ -1,5 +1,5 @@
 import type { UnitDef } from '../types';
-import { geom, pick, range, root, surd, tex, val } from '../lib';
+import { geom, pick, range, root, surd, tex, frac, val } from '../lib';
 
 const rightTriangle = (a: string, b: string, c: string) =>
   geom({
@@ -19,6 +19,12 @@ const chordFig = geom({
   right: [['H', 'O', 'B']],
   alt: '円の中心Oから弦ABに下ろした垂線OH',
 });
+
+/** x² = n の正の解。簡単にできないときは同じ式を2回書かない */
+const positiveRoot = (n: number) => {
+  const simple = tex(root(1, n));
+  return simple === `\\sqrt{${n}}` ? simple : `\\sqrt{${n}} = ${simple}`;
+};
 
 const unit: UnitDef = {
   id: 'pythagorean',
@@ -102,7 +108,7 @@ const unit: UnitDef = {
           figure: rightTriangle(`${a}`, `${b}`, 'x'),
           fields: [val('x =', root(1, a * a + b * b))],
           hints: ['2辺の2乗を足す。', '$c^2 = a^2 + b^2$ を計算し、最後に正の平方根をとって簡単にする。'],
-          solution: [`$x^2 = ${a}^2 + ${b}^2 = ${a * a + b * b}$`, '$x > 0$ の平方根を簡単にする。'],
+          solution: [`$x^2 = ${a}^2 + ${b}^2 = ${a * a + b * b}$`, `$x > 0$ なので $x = ${positiveRoot(a * a + b * b)}$`],
           params: { a, b },
         };
       },
@@ -121,7 +127,7 @@ const unit: UnitDef = {
           figure: rightTriangle(`${a}`, 'x', `${c}`),
           fields: [val('x =', root(1, c * c - a * a))],
           hints: ['斜辺の2乗から引く。', '求める辺を $x$ とすると $x^2 + a^2 = c^2$。斜辺がどれかを取り違えない。'],
-          solution: [`$x^2 = ${c}^2 - ${a}^2 = ${c * c - a * a}$`, '$x > 0$ の平方根を簡単にする。'],
+          solution: [`$x^2 = ${c}^2 - ${a}^2 = ${c * c - a * a}$`, `$x > 0$ なので $x = ${positiveRoot(c * c - a * a)}$`],
           params: { a, c },
         };
       },
@@ -188,7 +194,11 @@ const unit: UnitDef = {
           prompt: `$AB = ${ab}$、$BC = ${bc}$、$CA = ${ca}$ の $△ABC$ の面積を求めよ。`,
           fields: [val('面積', surd(0, bc, Math.round(h2), 2))],
           hints: ['$A$ から $BC$ に垂線を引き、$BH = x$ とおく。', '$AH^2$ を2通りで表す。'],
-          solution: [`$${ab}^2 - x^2 = ${ca}^2 - (${bc} - x)^2$`, `$x = ${bh}$、$AH^2 = ${h2}$`],
+          solution: [
+            `$${ab}^2 - x^2 = ${ca}^2 - (${bc} - x)^2$`,
+            `$x = ${bh}$、$AH^2 = ${h2}$ より $AH = ${tex(root(1, Math.round(h2)))}$`,
+            `よって面積は $\\frac{1}{2} \\times ${bc} \\times ${tex(root(1, Math.round(h2)))} = ${tex(surd(0, bc, Math.round(h2), 2))}$`,
+          ],
           params: { ab, bc, ca },
         };
       },
@@ -205,7 +215,11 @@ const unit: UnitDef = {
           prompt: `半径 $${r}$ の円 $O$ の外の点 $P$ から接線 $PA$ を引く。$OP = ${d}$ のとき、$PA$ の長さを求めよ。`,
           fields: [val('PA', root(1, d * d - r * r))],
           hints: ['接線は接点を通る半径と垂直。', '$△OAP$ は $∠A$ が直角で、$OP$ が斜辺。'],
-          solution: [`$∠OAP = 90^\\circ$`, `$PA^2 = ${d}^2 - ${r}^2 = ${d * d - r * r}$`],
+          solution: [
+            `$∠OAP = 90^\\circ$`,
+            `$PA^2 = ${d}^2 - ${r}^2 = ${d * d - r * r}$`,
+            `よって $PA = ${positiveRoot(d * d - r * r)}$`,
+          ],
           params: { r, d },
         };
       },
@@ -214,7 +228,7 @@ const unit: UnitDef = {
       id: 'fold',
       title: '長方形を折り返す',
       level: 'applied',
-      difficulty: 3,
+      difficulty: 2,
       make: (rng) => {
         // 頂点 D が辺 BC 上に来るように折る。直角三角形 ABF が整数比になる組を使う
         const [a, p, h] = pick([[3, 4, 5], [4, 3, 5], [6, 8, 10], [8, 6, 10], [5, 12, 13], [12, 5, 13]] as const, rng);
@@ -239,7 +253,8 @@ const unit: UnitDef = {
           solution: [
             `$BF^2 = ${ad}^2 - ${ab}^2$ より $BF = ${bf}$、$FC = ${fc}$`,
             `$x^2 + ${fc}^2 = (${ab} - x)^2$`,
-            '展開すると $x^2$ が消えて1次方程式になる。',
+            `展開すると $x^2$ が消えて $${den}x = ${num}$`,
+            `よって $BF = ${bf}$、$CE = ${tex(surd(num, 0, 1, den))}$`,
           ],
           params: { ab, ad },
         };
@@ -273,11 +288,27 @@ const unit: UnitDef = {
       id: 'b-incircle',
       title: '内接円と接線の長さ',
       level: 'applied',
-      difficulty: 3,
+      difficulty: 2,
       prompt: '$AB = 7$、$BC = 9$、$CA = 8$ の $△ABC$ に内接円があり、辺 $BC$、$CA$、$AB$ との接点を $D$、$E$、$F$ とする。$AF$ の長さを求めよ。',
       fields: [val('AF', 3)],
       hints: ['円の外の1点から引いた2本の接線の長さは等しい。', '$AF = x$ とおき、$BD$ と $CD$ を $x$ で表して和を $BC$ にする。'],
       solution: ['$AF = x$ とおくと $BD = 7 - x$、$CD = 8 - x$', '$(7-x) + (8-x) = 9$ より $x = 3$'],
+      params: {},
+    },
+    {
+      id: 'b-two-radii',
+      title: '内接円と外接円の半径',
+      level: 'applied',
+      difficulty: 3,
+      prompt: '$AB = 13$、$BC = 14$、$CA = 15$ の $△ABC$ の内接円の半径 $r$ と、外接円の半径 $R$ を求めよ。',
+      fields: [val('r =', 4), val('R =', frac(65, 8))],
+      hints: ['まず $A$ から $BC$ に下ろした垂線 $AH$ と面積。内接円は面積を3つの三角形に分ける。', '外接円は直径 $AK$ を引くと $△ABK$ ∽ $△AHC$。'],
+      solution: [
+        '$BH = x$ とすると $169 - x^2 = 225 - (14-x)^2$ より $x = 5$、$AH = 12$、面積 $84$',
+        '$\\frac{1}{2} r (13 + 14 + 15) = 84$ より $r = 4$',
+        '直径 $AK = 2R$ をとると $△ABK$ ∽ $△AHC$ で、$AB : AH = AK : AC$、$13 : 12 = 2R : 15$',
+        'よって $r = 4$、$R = \\frac{65}{8}$',
+      ],
       params: {},
     },
   ],
