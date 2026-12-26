@@ -1,5 +1,5 @@
 import type { UnitDef } from '../types';
-import { frac, linear, pick, plot, range, set, sgn, surd, term, tex, val, texSet } from '../lib';
+import { frac, linear, pick, plot, range, set, sgn, surd, term, tex, val, texSet, times } from '../lib';
 
 /** a = n/d の x² の係数表示 */
 const coef = (n: number, d: number) =>
@@ -142,7 +142,7 @@ const unit: UnitDef = {
           fields: [val('変化の割合', frac(n * (p + q), d))],
           hints: ['変化の割合は $a(p+q)$。', '$x = p$ と $x = q$ の $y$ の値を出し、「$y$ の増加量 $\\div$ $x$ の増加量」で確かめてもよい。'],
           solution: [
-            `$a(p+q)$ に代入する。$a(p+q) = ${coef(n, d) === '' ? '1' : coef(n, d) === '-' ? '(-1)' : coef(n, d)} \\times (${p} + ${sgn(q)})$`,
+            `$a(p+q)$ に代入する。$a(p+q) = ${coef(n, d) === '' ? `${p} + ${sgn(q)}` : `${coef(n, d) === '-' ? '(-1)' : coef(n, d)} \\times (${p} + ${sgn(q)})`}$`,
             `計算して、変化の割合は $${tex(frac(n * (p + q), d))}$`,
           ],
           params: { n, d, p, q },
@@ -225,7 +225,7 @@ const unit: UnitDef = {
           solution: [
             `連立して $x$ を解くと $x = ${r}, ${s}$。`,
             `切片は $${k.d === 1 ? k.p : `\\frac{${k.p}}{${k.d}}`}$。これを共通の底辺にする。`,
-            `$x$ 座標の横幅は $${s - r}$ なので、面積 $= \\frac{1}{2} \\times ${tex(k)} \\times ${s - r} = ${tex(area)}$`,
+            `$x$ 座標の横幅は $${s - r}$ なので、面積 $= ${times('\\frac{1}{2}', tex(k), s - r)} = ${tex(area)}$`,
             `よって $△OAB$ の面積は $${tex(area)}$`,
           ],
           params: { n, d, r, s },

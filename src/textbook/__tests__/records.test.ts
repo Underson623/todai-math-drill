@@ -177,3 +177,63 @@ describe('2台で同じプリントの結果を入力する', () => {
     expect(learnedUnitIds(combineProgress(merge(withPrint, solved)))).toContain('square-root');
   });
 });
+
+describe('食い違う結果を統合したときの復習項目', () => {
+  const desk: PersistedProgress = { ...createInitialProgress('light', on(1)), deviceId: 'desk' };
+  const print = composePrint(at(desk, 'ratio'), 'weekday', '2030-01-02', 'p');
+  const withPrint = { ...desk, textbook: { ...desk.textbook, prints: [print] } };
+  const merge = (into: PersistedProgress, from: PersistedProgress) => {
+    const result = importData(into, buildExport(from, on(3)));
+    if (!result.ok) throw new Error(result.message);
+    return result.state;
+  };
+  const fresh = (deviceId: string): PersistedProgress => ({ ...createInitialProgress('light', on(1)), deviceId });
+  const phone = merge(fresh('phone'), withPrint);
+  const enter = (state: PersistedProgress, correct: boolean, when: Date) =>
+    recordPrintResults(state, print.id, Object.fromEntries(print.items.map((i) => [i.id, correct])), when);
+  const first = print.items[0]!.problem;
+  const keys = (state: PersistedProgress) => state.textbook.reviews.map((r) => r.key).sort();
+
+  it('後の正解で上書きされた誤答だけが理由の予定は、どちらの端末でも外れる', () => {
+    const a = enter(withPrint, false, on(2, 10));
+    const b = enter(phone, true, on(2, 11));
+    expect(keys(a).length).toBeGreaterThan(0);
+    expect(keys(merge(a, b))).toEqual([]);
+    expect(keys(merge(b, a))).toEqual([]);
+    expect(keys(merge(merge(b, a), a))).toEqual([]);
+  });
+
+  it('誤答を先に取り込んでいた3台目でも外れる', () => {
+    const a = enter(withPrint, false, on(2, 10));
+    const b = enter(phone, true, on(2, 11));
+    expect(keys(merge(merge(fresh('tablet'), a), b))).toEqual([]);
+  });
+
+  it('後から入力した方が誤答なら、予定は残る', () => {
+    const a = enter(withPrint, true, on(2, 10));
+    const b = enter(phone, false, on(2, 11));
+    expect(keys(merge(a, b))).toEqual(keys(b));
+    expect(keys(merge(b, a))).toEqual(keys(b));
+  });
+
+  it('プリントの前から同じ端末にあった予定は残る', () => {
+    const a = enter(recordTextbookAttempt(withPrint, first, false, on(1)), false, on(2, 10));
+    const b = enter(phone, true, on(2, 11));
+    for (const state of [merge(a, b), merge(b, a)]) expect(keys(state)).toEqual([`tb:${first.sourceId}`]);
+  });
+
+  it('もう一方の端末がほかの理由で持つ予定は残る', () => {
+    const own = recordTextbookAttempt(phone, first, false, on(1));
+    const a = enter(withPrint, false, on(2, 10));
+    const b = enter(own, true, on(2, 11));
+    for (const state of [merge(a, b), merge(b, a), merge(merge(merge(fresh('tablet'), own), a), b)]) {
+      expect(keys(state)).toEqual([`tb:${first.sourceId}`]);
+    }
+  });
+
+  it('プリントの後に教科書でも間違えた予定は残る', () => {
+    const a = recordTextbookAttempt(enter(withPrint, false, on(2, 10)), first, false, on(2, 12));
+    const b = enter(phone, true, on(2, 11));
+    for (const state of [merge(a, b), merge(b, a)]) expect(keys(state)).toEqual([`tb:${first.sourceId}`]);
+  });
+});

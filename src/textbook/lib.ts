@@ -85,6 +85,16 @@ export function sgn(n: number): string {
   return n < 0 ? `(${n})` : `${n}`;
 }
 
+/** 積の式。因数の 1 は書かない */
+export function times(...factors: (number | string)[]): string {
+  return factors.map(String).filter((f) => f !== '1').join(' \\times ') || '1';
+}
+
+/** 「式 = 値」。式が値そのものになるときは値だけ */
+export function equals(expression: string, value: number | string): string {
+  return expression === `${value}` ? expression : `${expression} = ${value}`;
+}
+
 export function params(p: Params): Params {
   return p;
 }

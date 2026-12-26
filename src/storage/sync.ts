@@ -273,11 +273,43 @@ function mergeQueue(
     .slice(0, 60);
 }
 
+/** 新しい方を採る。どちらかにプリント以外の理由があれば、プリントだけの予定とはみなさない */
+function mergeOrigins(newer: ReviewEntry, older: ReviewEntry): ReviewEntry {
+  if (!newer.printOrigins || newer.done || older.done) return newer;
+  const { printOrigins, ...rest } = newer;
+  return older.printOrigins
+    ? { ...rest, printOrigins: [...new Set([...printOrigins, ...older.printOrigins])] }
+    : rest;
+}
+
+/**
+ * 統合すると後の入力（正解）で上書きされる誤答を調べ、
+ * その誤答だけが理由で入った予定かどうかを返す
+ */
+function overriddenBy(snapshots: DeviceSnapshot[]): (r: ReviewEntry) => boolean {
+  const latest = new Map<string, PrintLogEntry>();
+  for (const snap of snapshots) {
+    for (const [key, entry] of Object.entries(snap.printLog ?? {})) {
+      const prev = latest.get(key);
+      if (!prev || entry.at > prev.at) latest.set(key, entry);
+    }
+  }
+  return (r) =>
+    Array.isArray(r.printOrigins) &&
+    r.printOrigins.length > 0 &&
+    r.printOrigins.every((key) => latest.get(key)?.correct === true);
+}
+
 function mergeReviews(a: ReviewEntry[], b: ReviewEntry[]): ReviewEntry[] {
   const map = new Map<string, ReviewEntry>();
   for (const r of [...a, ...b]) {
     const prev = map.get(r.key);
-    if (!prev || (r.updated ?? '') > (prev.updated ?? '')) map.set(r.key, r);
+    if (!prev) {
+      map.set(r.key, r);
+      continue;
+    }
+    const [newer, older] = (r.updated ?? '') > (prev.updated ?? '') ? [r, prev] : [prev, r];
+    map.set(r.key, mergeOrigins(newer, older));
   }
   return [...map.values()]
     .sort((x, y) => (y.updated ?? '').localeCompare(x.updated ?? ''))
@@ -351,6 +383,8 @@ export function importData(state: PersistedProgress, text: string): ImportResult
     if (newer) peers[id] = snap;
   }
   const remote = parseTextbookState(textbook);
+  const overridden = overriddenBy([ownSnapshot(state, ''), ...Object.values(peers)]);
+  const kept = (list: ReviewEntry[]) => list.filter((r) => !overridden(r));
   const resolved = { ...state.textbook.resolved };
   for (const [k, v] of Object.entries(remote.resolved)) {
     if (!resolved[k] || v > resolved[k]!) resolved[k] = v;
@@ -365,7 +399,7 @@ export function importData(state: PersistedProgress, text: string): ImportResult
       textbook: {
         ...state.textbook,
         resolved,
-        reviews: mergeReviews(state.textbook.reviews, remote.reviews),
+        reviews: mergeReviews(kept(state.textbook.reviews), kept(remote.reviews)),
         prints: mergePrints(state.textbook.prints, remote.prints),
         currentUnitId: state.textbook.currentUnitId ?? remote.currentUnitId,
       },

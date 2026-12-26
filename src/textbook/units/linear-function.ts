@@ -1,5 +1,5 @@
 import type { UnitDef } from '../types';
-import { frac, linear, nonZero, plot, range, surd, tex, val } from '../lib';
+import { frac, linear, nonZero, plot, range, surd, tex, val, times } from '../lib';
 
 const unit: UnitDef = {
   id: 'linear-function',
@@ -135,7 +135,9 @@ const unit: UnitDef = {
             `$${linear(a, b)} = ${linear(c, d)}$`,
             a - c === 1
               ? `移項して $x = ${x}$`
-              : `移項して $${a - c === -1 ? '-' : a - c}x = ${d - b}$ より $x = ${x}$`,
+              : d === b
+                ? '移項して $x = 0$'
+                : `移項して $${a - c === -1 ? '-' : a - c}x = ${d - b}$ より $x = ${x}$`,
             `代入して $y = ${y}$`,
             `よって交点は $x = ${x}$、$y = ${y}$`,
           ],
@@ -247,7 +249,7 @@ const unit: UnitDef = {
           solution: [
             `2直線の交点は $(${x},\\ ${height})$`,
             `$x$ 軸との交点は $x = ${x - height / m1}$ と $x = ${x - height / m2}$。底辺は $${height / m1 - height / m2}$`,
-            `面積 $= \\frac{1}{2} \\times ${height / m1 - height / m2} \\times ${height} = ${tex(area)}$`,
+            `面積 $= ${times('\\frac{1}{2}', height / m1 - height / m2, height)} = ${tex(area)}$`,
           ],
           params: { m1, n1, m2, n2 },
         };

@@ -7,6 +7,7 @@ import { texSet, tex } from '../../textbook/surd';
 import type { Field } from '../../textbook/types';
 import { MathText, renderRawMathPreview } from '../MathText';
 import { TbKeypad } from './TbKeypad';
+import { ScratchMemo } from './ScratchMemo';
 import { Card, Difficulty, Figure, TextLines, primaryButton, secondaryButton } from './shared';
 
 export function answerText(field: Field): string {
@@ -39,8 +40,13 @@ export const Practice: React.FC<Props> = ({ nextProblem, onRecord }) => {
   const [done, setDone] = useState<{ auto: boolean; final: boolean | null; skipped?: boolean } | null>(null);
   const [hints, setHints] = useState(0);
   const [checks, setChecks] = useState<boolean[]>([]);
+  const [expanded, setExpanded] = useState(false);
+  /** 次の問題へ進むたびに増やし、計算欄を新しい紙にする */
+  const [sheet, setSheet] = useState(0);
   const topRef = useRef<HTMLDivElement>(null);
+  const fieldRefs = useRef<(HTMLElement | null)[]>([]);
   const resultRef = useRef<HTMLDivElement>(null);
+  const alertRef = useRef<HTMLParagraphElement>(null);
 
   const { fields, proof } = problem;
   const field = fields[active];
@@ -56,6 +62,8 @@ export const Practice: React.FC<Props> = ({ nextProblem, onRecord }) => {
     setDone(null);
     setHints(0);
     setChecks([]);
+    setExpanded(false);
+    setSheet((n) => n + 1);
     topRef.current?.scrollTo({ top: 0 });
   }, [nextProblem]);
 
@@ -125,6 +133,15 @@ export const Practice: React.FC<Props> = ({ nextProblem, onRecord }) => {
     if (done) resultRef.current?.scrollIntoView({ block: 'nearest' });
   }, [done]);
 
+  // 入力中の欄と、形式の注意が、問題の枠の外に隠れないようにする
+  const typedSomething = inputs.some(Boolean) || active > 0;
+  useEffect(() => {
+    if (!done && typedSomething) fieldRefs.current[active]?.scrollIntoView({ block: 'nearest' });
+  }, [inputs, active, done, typedSomething]);
+  useEffect(() => {
+    if (grade && !done) alertRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [grade, done]);
+
   /** Tab でボタンを選んでいる間だけ、Enter はそのボタンを押す */
   const tabbing = useRef(false);
   useEffect(() => {
@@ -160,14 +177,15 @@ export const Practice: React.FC<Props> = ({ nextProblem, onRecord }) => {
   });
 
   return (
-    <div className="tb-text flex-1 min-h-0 flex flex-col lg:flex-row lg:gap-4 lg:px-4">
-      <div ref={topRef} className="flex-1 min-h-0 overflow-y-auto px-4 lg:px-0 py-3 space-y-3">
-        <Card className="space-y-3">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
+    <div className={`tb-text tb-practice lg:gap-4 lg:px-4 ${expanded ? 'tb-expanded' : ''}`}>
+      <div className="tb-work">
+      <div ref={topRef} className="tb-problem px-4 lg:px-0 py-2 space-y-2">
+        <Card className="tb-card space-y-3">
+          <div className="tb-meta flex items-center justify-between gap-2 flex-wrap">
             <span className="text-[12px] font-semibold text-[var(--ink-secondary)]">{problem.title}</span>
             <Difficulty level={problem.difficulty} />
           </div>
-          <p className="text-[16px] leading-loose">
+          <p className="tb-prompt text-[16px] leading-loose">
             <MathText text={problem.prompt} />
           </p>
           <Figure svg={problem.figure} />
@@ -188,7 +206,12 @@ export const Practice: React.FC<Props> = ({ nextProblem, onRecord }) => {
                     ? 'border-[var(--accent)]'
                     : 'border-[var(--border)]';
             return f.type === 'choice' ? (
-              <fieldset key={i} className={`rounded-[10px] border-2 ${border} bg-[var(--bg-elevated)] p-2`}>
+              <fieldset
+                key={i}
+                ref={(el) => {
+                  fieldRefs.current[i] = el;
+                }}
+                className={`rounded-[10px] border-2 ${border} bg-[var(--bg-elevated)] p-2`}>
                 <legend className="px-1 text-[12px] font-semibold text-[var(--ink-secondary)]">
                   <MathText text={f.label} />
                 </legend>
@@ -213,8 +236,14 @@ export const Practice: React.FC<Props> = ({ nextProblem, onRecord }) => {
             ) : (
               <button
                 key={i}
+                ref={(el) => {
+                  fieldRefs.current[i] = el;
+                }}
                 type="button"
-                onClick={() => setActive(i)}
+                onClick={() => {
+                  setActive(i);
+                  setExpanded(false);
+                }}
                 className={`w-full min-h-[48px] px-3 rounded-[10px] border-2 ${border} bg-[var(--bg-elevated)] flex items-center justify-between gap-3`}
               >
                 <span className="text-[13px] font-semibold text-[var(--ink-secondary)] text-left">
@@ -240,6 +269,7 @@ export const Practice: React.FC<Props> = ({ nextProblem, onRecord }) => {
 
         {grade && !done && (
           <p
+            ref={alertRef}
             role="alert"
             className="rounded-[10px] bg-[var(--warning-bg)] border border-[var(--warning-border)] text-[var(--warning)] px-3 py-2 text-[13px] font-semibold"
           >
@@ -354,8 +384,12 @@ export const Practice: React.FC<Props> = ({ nextProblem, onRecord }) => {
           </div>
         )}
       </div>
+      <ScratchMemo key={sheet} expanded={expanded} onExpanded={setExpanded} />
+      </div>
 
-      <div className="shrink-0 lg:w-[380px] lg:self-start px-3 lg:px-0 pt-1.5 lg:pt-3 safe-bottom border-t lg:border-t-0 border-[var(--border-subtle)]">
+      <div
+        className={`tb-answer ${!done && typed ? 'tb-answer-keys' : ''} shrink-0 px-3 lg:px-0 pt-1.5 lg:pt-3 safe-bottom border-t lg:border-t-0 border-[var(--border-subtle)]`}
+      >
         {done ? (
           <button
             type="button"

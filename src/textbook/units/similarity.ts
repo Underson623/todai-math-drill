@@ -1,5 +1,5 @@
 import type { UnitDef } from '../types';
-import { choice, frac, gcd, geom, pick, range, val } from '../lib';
+import { choice, frac, gcd, geom, pick, range, val, equals, times } from '../lib';
 
 /** DE∥BC の三角形。names は辺 AB, AC 上の点の名前 */
 const pyramid = (k: number, [d, e]: [string, string] = ['D', 'E']) =>
@@ -201,8 +201,8 @@ const unit: UnitDef = {
           hints: ['$AD ∥ BC$ の砂時計型を使う。', '$△ABD = △PBA + △PAD$。'],
           solution: [
             `$AP : PE = AD : BE = ${L} : ${m}$`,
-            `$△PBA = ${pbe} \\times ${m === 1 ? L : `\\frac{${L}}{${m}}`} = ${m * L * k}$`,
-            `$△PAD = ${pbe} \\times ${m === 1 ? L * L : `\\frac{${L * L}}{${m * m}}`} = ${L * L * k}$`,
+            `$△PBA = ${equals(times(pbe, m === 1 ? L : `\\frac{${L}}{${m}}`), m * L * k)}$`,
+            `$△PAD = ${equals(times(pbe, m === 1 ? L * L : `\\frac{${L * L}}{${m * m}}`), L * L * k)}$`,
             `平行四辺形 $= 2 \\times △ABD = ${total}$ cm$^2$`,
           ],
           params: { m, n, pbe },
@@ -270,7 +270,7 @@ const unit: UnitDef = {
           hints: ['2つの三角形を同じ向きに描き直す。', '対応は $A - A$、$B - C$、$C - D$。'],
           solution: [
             '$∠BAC = ∠CAD$（共通な角）と $∠ABC = ∠ACD$（仮定）より、2組の角がそれぞれ等しいので $△ABC$ ∽ $△ACD$。',
-            `$AB : AC = AC : AD$ より $AC^2 = ${ab} \\times ${ad} = ${ac2}$。$AC > 0$ なので $AC = ${ac}$`,
+            `$AB : AC = AC : AD$ より $AC^2 = ${equals(times(ab, ad), ac2)}$。$AC > 0$ なので $AC = ${ac}$`,
             `よって ア は「共通な角 ∠CAD」、イ は「∠ABC = ∠ACD」、ウ は「2組の角がそれぞれ等しい」、$AC = ${ac}$`,
           ],
           params: { ab, ad },

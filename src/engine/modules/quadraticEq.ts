@@ -284,7 +284,7 @@ function generateCoeffRestore(rng: Rng): Problem {
     slotSeparator: ',',
     inputHint: '解と係数の関係で a, b を入力',
     keypadMode: 'numeric',
-    technique: `a = -(解の和) = -(${lo} + ${hi}) = ${a}、b = 解の積 = ${b}`,
+    technique: `a = -(解の和) = -(${lo} + ${hi < 0 ? `(${hi})` : hi}) = ${a}、b = 解の積 = ${b}`,
   };
 }
 
