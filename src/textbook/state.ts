@@ -44,6 +44,10 @@ export interface PrintItem {
 export interface PrintRecord {
   id: string;
   date: string;
+  /** 作成したローカル日付。date より前なら先取りとして扱う */
+  createdOn?: string;
+  /** 最後に印刷を開いた時刻 */
+  printedAt?: string;
   /** 最後に結果を入力した日 */
   enteredOn?: string;
   variant: 'weekday' | 'holiday';
@@ -180,6 +184,9 @@ const strings = (v: unknown) => Array.isArray(v) && v.every((x) => typeof x === 
 function validPrint(p: unknown): boolean {
   if (!isObj(p) || !Array.isArray(p.items)) return false;
   if (![p.id, p.date, p.variant, p.unitId].every((v) => typeof v === 'string')) return false;
+  if (p.createdOn !== undefined && typeof p.createdOn !== 'string') return false;
+  if (p.printedAt !== undefined && typeof p.printedAt !== 'string') return false;
+  if (p.enteredOn !== undefined && typeof p.enteredOn !== 'string') return false;
   return p.items.every((item) => {
     if (!isObj(item) || typeof item.id !== 'string' || !isObj(item.problem)) return false;
     const q = item.problem;

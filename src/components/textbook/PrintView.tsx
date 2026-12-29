@@ -1,10 +1,21 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Printer } from 'lucide-react';
+import { CalendarPlus, Check, ChevronLeft, ChevronRight, Printer, RotateCcw } from 'lucide-react';
+import { getLocalDateString } from '../../storage/progressStore';
 import type { PersistedProgress } from '../../storage/progressStore';
 import { difficultyLabel, difficultyRange } from '../../textbook/label';
-import { PRINT_PLAN, roleOf } from '../../textbook/print';
+import {
+  defaultVariantForDate,
+  diffDays,
+  formatDateWithWeekday,
+  isAdvancePrint,
+  MAX_ADVANCE_DAYS,
+  PRINT_PLAN,
+  roleOf,
+  shortDateWithWeekday,
+} from '../../textbook/print';
 import type { Role, Variant } from '../../textbook/print';
 import { getUnit } from '../../textbook/registry';
+import { addDays } from '../../textbook/state';
 import type { PrintItem, PrintRecord } from '../../textbook/state';
 import type { Field, Lesson, UnitDef } from '../../textbook/types';
 import { MathText } from '../MathText';
@@ -182,23 +193,33 @@ const Sheet: React.FC<{
   print: PrintRecord;
   unit: UnitDef;
   page: string;
+  today: string;
   children: React.ReactNode;
-}> = ({ print, unit, page, children }) => (
-  <section className="pr-sheet">
-    <div className="pr-head">
-      <b>Math Sprint 今日のプリント｜{unit.title}</b>
-      <span>
-        {print.date}　{VARIANT_LABEL[print.variant]}（目安 {PRINT_PLAN[print.variant].minutes}）
-      </span>
-      <span className="pr-range">全体難易度 {difficultyRange(print.items.map((i) => i.problem.difficulty))}</span>
-    </div>
-    <div className="pr-body">{children}</div>
-    <div className="pr-foot">
-      <span>分数で答える（小数は使わない）。図は模式図</span>
-      <span>{page}</span>
-    </div>
-  </section>
-);
+}> = ({ print, unit, page, today, children }) => {
+  const advance = isAdvancePrint(print, today);
+  return (
+    <section className="pr-sheet">
+      <div className="pr-head">
+        <span className="pr-title">
+          <b>Math Sprint 今日のプリント｜{unit.title}</b>
+          {advance && <span className="pr-advance">先取り</span>}
+        </span>
+        <span className="pr-date">
+          {formatDateWithWeekday(print.date)}　{VARIANT_LABEL[print.variant]}（目安 {PRINT_PLAN[print.variant].minutes}）
+        </span>
+        <span className="pr-range">
+          全体難易度 {difficultyRange(print.items.map((i) => i.problem.difficulty))}
+          {advance && print.createdOn ? `　／　作成日 ${formatDateWithWeekday(print.createdOn)}` : ''}
+        </span>
+      </div>
+      <div className="pr-body">{children}</div>
+      <div className="pr-foot">
+        <span>分数で答える（小数は使わない）。図は模式図</span>
+        <span>{page}</span>
+      </div>
+    </section>
+  );
+};
 
 const Pair: React.FC<{ list: Numbered[] }> = ({ list }) => (
   <div className="pr-rows">
@@ -324,7 +345,7 @@ const AnswerBlock: React.FC<Numbered> = ({ item, no }) => (
 );
 
 /** 解答ページは高さを測って詰める */
-const AnswerSheets: React.FC<{ print: PrintRecord; unit: UnitDef }> = ({ print, unit }) => {
+const AnswerSheets: React.FC<{ print: PrintRecord; unit: UnitDef; today: string }> = ({ print, unit, today }) => {
   const measure = useRef<HTMLDivElement>(null);
   const [pages, setPages] = useState<number[][]>([]);
   useLayoutEffect(() => {
@@ -363,7 +384,7 @@ const AnswerSheets: React.FC<{ print: PrintRecord; unit: UnitDef }> = ({ print, 
         </div>
       </section>
       {pages.map((indexes, p) => (
-        <Sheet key={p} print={print} unit={unit} page={`解答 ${p + 1} / ${pages.length}`}>
+        <Sheet key={p} print={print} unit={unit} page={`解答 ${p + 1} / ${pages.length}`} today={today}>
           <Fit>
             {indexes.map((i) => (
               <AnswerBlock key={print.items[i]!.id} item={print.items[i]!} no={i + 1} />
@@ -387,72 +408,262 @@ function useSheetScale(): number {
   return scale;
 }
 
+function relativeDateLabel(date: string, today: string): string {
+  const gap = diffDays(today, date);
+  if (gap === 0) return '今日';
+  if (gap === 1) return '翌日・先取り';
+  if (gap > 1) return `${gap}日後・先取り`;
+  return '過去の日付';
+}
+
+function printStatusSuffix(print: PrintRecord): string {
+  const tags: string[] = [];
+  if (print.printedAt) tags.push('印刷済み');
+  if (print.items.every((i) => i.result !== null)) tags.push('採点済み');
+  return tags.length > 0 ? `（${tags.join('・')}）` : '';
+}
+
 interface Props {
   progress: PersistedProgress;
   onBack: () => void;
-  /** 新しいプリントを作って保存し、その ID を返す */
-  onCreate: (variant: Variant) => string;
+  /** 指定した対象日・版で新しいプリントを作って保存し、その ID を返す */
+  onCreate: (variant: Variant, date: string) => string;
+  onMarkPrinted?: (printId: string) => void;
   onResults: (printId: string, results: Record<string, boolean>) => void;
+  /** テスト用に今日の日付を指定する */
+  today?: string;
 }
 
-export const PrintView: React.FC<Props> = ({ progress, onBack, onCreate, onResults }) => {
+export const PrintView: React.FC<Props> = ({
+  progress,
+  onBack,
+  onCreate,
+  onMarkPrinted,
+  onResults,
+  today: todayProp,
+}) => {
+  const today = todayProp ?? getLocalDateString();
   const prints = progress.textbook.prints;
   const [selected, setSelected] = useState<string | null>(prints[0]?.id ?? null);
+  const [targetDate, setTargetDate] = useState<string>(() => {
+    const first = prints[0]?.date;
+    return first && first >= today && diffDays(today, first) <= MAX_ADVANCE_DAYS ? first : today;
+  });
   const [withAnswers, setWithAnswers] = useState(false);
   const [marks, setMarks] = useState<Record<string, boolean>>({});
   const scale = useSheetScale();
   const print = prints.find((p) => p.id === selected);
   const unit = print ? getUnit(print.unitId) : undefined;
-  const weekend = [0, 6].includes(new Date().getDay());
-  const variants: Variant[] = weekend ? ['holiday', 'weekday'] : ['weekday', 'holiday'];
 
-  const create = (v: Variant) => {
-    setSelected(onCreate(v));
+  const targetOffset = diffDays(today, targetDate);
+  const recommendedVariant = defaultVariantForDate(targetDate);
+  const variants: Variant[] =
+    recommendedVariant === 'holiday' ? ['holiday', 'weekday'] : ['weekday', 'holiday'];
+
+  const createForDate = (v: Variant, date: string) => {
+    setTargetDate(date);
+    setSelected(onCreate(v, date));
     setMarks({});
+  };
+
+  const selectDate = (date: string) => {
+    setTargetDate(date);
+    const existing = prints.find((p) => p.date === date);
+    if (existing) {
+      setSelected(existing.id);
+      setMarks({});
+    }
+  };
+
+  const handleStepDate = (delta: number) => {
+    const next = addDays(targetDate, delta);
+    const gap = diffDays(today, next);
+    if (gap < 0 || gap > MAX_ADVANCE_DAYS) return;
+    selectDate(next);
+  };
+
+  const handleReturnToday = () => {
+    selectDate(today);
+  };
+
+  const handlePrint = () => {
+    if (!print) return;
+    onMarkPrinted?.(print.id);
+    window.print();
   };
 
   const pages = print && unit ? questionPages(print, unit) : [];
   const unrecorded = print?.items.filter((i) => i.result === null) ?? [];
+  const allGraded = !!print && unrecorded.length === 0;
+  const printIsAdvance = print ? isAdvancePrint(print, today) : false;
+
+  // 現在表示中のプリントを基準に次の日を計算する（過去プリント表示時は今日を基準にする）
+  const anchorDate = print && print.date >= today ? print.date : today;
+  const nextDate = addDays(anchorDate, 1);
+  const canAdvanceNext = diffDays(today, nextDate) <= MAX_ADVANCE_DAYS;
+  const nextVariant = defaultVariantForDate(nextDate);
+  const existingNextPrint = prints.find((p) => p.date === nextDate);
+  const hasSavedForTarget = prints.some((p) => p.date === targetDate);
+  const isShowingOtherDate = !!print && print.date !== targetDate;
+
+  const stepperButton =
+    'min-h-[44px] rounded-[10px] border border-[var(--border)] bg-[var(--bg-surface)] px-3 text-[13px] font-semibold text-[var(--ink)] flex items-center justify-center gap-1 disabled:opacity-40';
+  const neutralCreateButton =
+    'min-h-[44px] rounded-[10px] border border-[var(--border)] bg-[var(--bg-surface)] text-[var(--ink)] font-semibold text-[14px] flex items-center justify-center gap-2 px-3';
+  const emphasizeCreate = !print || (isShowingOtherDate && !hasSavedForTarget);
 
   return (
     <div className="pr-root">
       <div className="pr-screen text-[var(--ink)]">
         <Header title="今日のプリント" onBack={onBack} />
         <div className="max-w-[794px] mx-auto px-4 py-3 space-y-3">
-          <div className="grid grid-cols-2 gap-2">
-            {variants.map((v, i) => (
-              <button
-                key={v}
-                type="button"
-                className={i === 0 ? primaryButton : secondaryButton}
-                onClick={() => create(v)}
-              >
-                {VARIANT_LABEL[v]}を新しく作る
-              </button>
-            ))}
-          </div>
+          {/* 対象日の切替と新規作成 */}
+          <section
+            aria-label="対象日とプリント作成"
+            className="rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5 space-y-3"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-[12px] text-[var(--ink-muted)]">作成する対象日</div>
+                <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                  <span className="text-[16px] font-bold tabular-nums">
+                    {formatDateWithWeekday(targetDate)}
+                  </span>
+                  <span
+                    className={`inline-block rounded-[6px] px-2 py-0.5 text-[11px] font-semibold ${
+                      targetOffset > 0
+                        ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                        : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)]'
+                    }`}
+                  >
+                    {relativeDateLabel(targetDate, today)}
+                  </span>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  className={stepperButton}
+                  disabled={targetOffset <= 0}
+                  onClick={() => handleStepDate(-1)}
+                >
+                  <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+                  前の日
+                </button>
+                <button
+                  type="button"
+                  className={stepperButton}
+                  disabled={targetOffset >= MAX_ADVANCE_DAYS}
+                  onClick={() => handleStepDate(1)}
+                >
+                  次の日
+                  <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                </button>
+                {targetDate !== today && (
+                  <button type="button" className={stepperButton} onClick={handleReturnToday}>
+                    <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                    今日へ戻す
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {variants.map((v, i) => (
+                <button
+                  key={v}
+                  type="button"
+                  className={
+                    i === 0 ? (emphasizeCreate ? primaryButton : secondaryButton) : neutralCreateButton
+                  }
+                  onClick={() => createForDate(v, targetDate)}
+                >
+                  {VARIANT_LABEL[v]}を作る（{PRINT_PLAN[v].pages}ページ）
+                </button>
+              ))}
+            </div>
+            <p className="text-[12px] text-[var(--ink-muted)] leading-relaxed">
+              {recommendedVariant === 'holiday' ? (
+                <>
+                  土日のため<span className="whitespace-nowrap">休日版（6ページ）</span>
+                  が自動で選ばれています。<span className="whitespace-nowrap">平日版（4ページ）</span>
+                  も作成できます。
+                </>
+              ) : (
+                <>
+                  平日のため<span className="whitespace-nowrap">平日版（4ページ）</span>
+                  が自動で選ばれています。<span className="whitespace-nowrap">休日版（6ページ）</span>
+                  も作成できます。
+                </>
+              )}
+            </p>
+            {isShowingOtherDate && !hasSavedForTarget && (
+              <p className="text-[12px] text-[var(--accent)] font-medium">
+                {shortDateWithWeekday(targetDate)}のプリントはまだ作成されていません。上のボタンから作成できます。
+              </p>
+            )}
+          </section>
+
           {prints.length > 0 && (
             <label className="block text-[13px]">
               <span className="font-semibold">保存したプリント</span>
               <select
-                className="mt-1 w-full min-h-[44px] rounded-[10px] border border-[var(--border)] bg-[var(--bg-elevated)] px-2"
+                className="mt-1 w-full min-h-[44px] rounded-[10px] border border-[var(--border)] bg-[var(--bg-elevated)] px-2.5 tabular-nums"
                 value={selected ?? ''}
                 onChange={(e) => {
-                  setSelected(e.target.value);
+                  const id = e.target.value;
+                  setSelected(id);
                   setMarks({});
+                  const found = prints.find((p) => p.id === id);
+                  if (found && found.date >= today && diffDays(today, found.date) <= MAX_ADVANCE_DAYS) {
+                    setTargetDate(found.date);
+                  }
                 }}
               >
-                {prints.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.date} {VARIANT_LABEL[p.variant]}｜{getUnit(p.unitId)?.title ?? p.unitId}
-                    {p.items.every((i) => i.result !== null) ? '（入力済み）' : ''}
-                  </option>
-                ))}
+                {prints.map((p) => {
+                  const advance = isAdvancePrint(p, today);
+                  return (
+                    <option key={p.id} value={p.id}>
+                      {formatDateWithWeekday(p.date)} {advance ? '【先取り】' : ''}
+                      {VARIANT_LABEL[p.variant]}｜{getUnit(p.unitId)?.title ?? p.unitId}
+                      {printStatusSuffix(p)}
+                    </option>
+                  );
+                })}
               </select>
             </label>
           )}
+
           {print && (
-            <>
+            <section
+              aria-label="表示中のプリント操作"
+              className="rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5 space-y-3"
+            >
+              <div className="flex flex-wrap items-center gap-1.5 text-[13px]">
+                <span className="font-bold tabular-nums">{formatDateWithWeekday(print.date)}</span>
+                <span className="text-[var(--ink-secondary)]">
+                  {VARIANT_LABEL[print.variant]}（{PRINT_PLAN[print.variant].pages}ページ）｜
+                  {unit?.title ?? print.unitId}
+                </span>
+                {printIsAdvance && (
+                  <span className="inline-flex items-center rounded-[6px] bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent)]">
+                    先取り
+                  </span>
+                )}
+                {print.printedAt && (
+                  <span className="inline-flex items-center gap-1 rounded-[6px] bg-[var(--success-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--success)]">
+                    <Check className="w-3 h-3" aria-hidden="true" />
+                    印刷済み
+                  </span>
+                )}
+                {allGraded && (
+                  <span className="inline-flex items-center gap-1 rounded-[6px] bg-[var(--success-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--success)]">
+                    <Check className="w-3 h-3" aria-hidden="true" />
+                    採点済み
+                  </span>
+                )}
+              </div>
+
               <label className="flex items-center gap-2 min-h-[44px] text-[14px]">
                 <input
                   type="checkbox"
@@ -462,13 +673,57 @@ export const PrintView: React.FC<Props> = ({ progress, onBack, onCreate, onResul
                 />
                 解答・解説も印刷する（別ページ）
               </label>
-              <button type="button" className={`w-full ${primaryButton}`} onClick={() => window.print()}>
+
+              <button type="button" className={`w-full ${primaryButton}`} onClick={handlePrint}>
                 <Printer className="w-4 h-4" aria-hidden="true" />
                 A4で印刷する
               </button>
-              <details className="rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
-                <summary className="min-h-[32px] font-semibold text-[14px] cursor-pointer">
-                  解いた結果を入力する（未入力 {unrecorded.length}問）
+
+              {(canAdvanceNext || print.date !== today) && (
+                <div className="flex flex-col sm:flex-row gap-2 pt-1 border-t border-[var(--border-subtle)]">
+                  {canAdvanceNext && (
+                    <button
+                      type="button"
+                      className={`flex-1 flex-wrap py-2 ${secondaryButton}`}
+                      onClick={() => {
+                        if (existingNextPrint) {
+                          setSelected(existingNextPrint.id);
+                          setTargetDate(existingNextPrint.date);
+                          setMarks({});
+                        } else {
+                          createForDate(nextVariant, nextDate);
+                        }
+                      }}
+                    >
+                      <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                        <CalendarPlus className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        {existingNextPrint ? '次の日の分を開く' : '次の日の分を先取りする'}
+                      </span>
+                      <span className="whitespace-nowrap tabular-nums text-[13px]">
+                        （{shortDateWithWeekday(nextDate)}・
+                        {VARIANT_LABEL[existingNextPrint ? existingNextPrint.variant : nextVariant]}）
+                      </span>
+                    </button>
+                  )}
+                  {print.date !== today && (
+                    <button
+                      type="button"
+                      className={stepperButton}
+                      onClick={handleReturnToday}
+                    >
+                      <RotateCcw className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      今日分へ戻す
+                    </button>
+                  )}
+                </div>
+              )}
+
+              <details className="rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
+                <summary className="min-h-[32px] font-semibold text-[14px] cursor-pointer leading-snug">
+                  解いた結果を入力する
+                  <span className="inline-block whitespace-nowrap tabular-nums">
+                    （{shortDateWithWeekday(print.date)}・未入力 {unrecorded.length}問）
+                  </span>
                 </summary>
                 <ul className="mt-2 space-y-1.5">
                   {print.items.map((item, i) => {
@@ -489,7 +744,7 @@ export const PrintView: React.FC<Props> = ({ progress, onBack, onCreate, onResul
                             className={`w-11 h-11 rounded-[8px] border text-[18px] font-bold ${
                               value === ok
                                 ? 'bg-[var(--accent)] text-[var(--on-accent)] border-[var(--accent)]'
-                                : 'border-[var(--border)]'
+                                : 'border-[var(--border)] bg-[var(--bg-elevated)]'
                             }`}
                           >
                             {ok ? '○' : '×'}
@@ -514,7 +769,7 @@ export const PrintView: React.FC<Props> = ({ progress, onBack, onCreate, onResul
                   記録した問題は復習と苦手に反映され、あとから変更できません。
                 </p>
               </details>
-            </>
+            </section>
           )}
         </div>
       </div>
@@ -522,12 +777,12 @@ export const PrintView: React.FC<Props> = ({ progress, onBack, onCreate, onResul
       {print && unit && (
         <div key={print.id} className="pr-sheets" style={{ zoom: scale }}>
           {pages.map((body, i) => (
-            <Sheet key={i} print={print} unit={unit} page={`${i + 1} / ${pages.length}`}>
+            <Sheet key={i} print={print} unit={unit} page={`${i + 1} / ${pages.length}`} today={today}>
               {body}
             </Sheet>
           ))}
           <div className={withAnswers ? '' : 'pr-noprint'}>
-            <AnswerSheets print={print} unit={unit} />
+            <AnswerSheets print={print} unit={unit} today={today} />
           </div>
         </div>
       )}

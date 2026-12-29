@@ -325,8 +325,12 @@ function mergePrints(a: PrintRecord[], b: PrintRecord[]): PrintRecord[] {
       continue;
     }
     const enteredOn = [local.enteredOn, remote.enteredOn].filter(Boolean).sort().at(-1);
+    const printedAt = [local.printedAt, remote.printedAt].filter(Boolean).sort().at(-1);
+    const createdOn = local.createdOn ?? remote.createdOn;
     map.set(remote.id, {
       ...local,
+      ...(createdOn ? { createdOn } : {}),
+      ...(printedAt ? { printedAt } : {}),
       ...(enteredOn ? { enteredOn } : {}),
       // 両方に結果があるときは、後から入力した方を採る
       items: local.items.map((item) => {

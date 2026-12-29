@@ -11,6 +11,7 @@ import {
 } from '../textbook/state';
 import type { TextbookState } from '../textbook/state';
 import { UNITS, unitIdForDrill } from '../textbook/registry';
+import { isAdvancePrint } from '../textbook/print';
 import type { TbProblem } from '../textbook/types';
 import { newDeviceId, parsePeers, queueKey, parsePrintLog, parseSolved, trimPrintLog, type PrintLogEntry } from './sync';
 import type { DeviceSnapshot } from './sync';
@@ -271,12 +272,15 @@ export function recordTextbookAttempt(
   reviewKey?: string,
   /** 紙のプリントの結果なら、その printLog のキー */
   printKey?: string,
+  /** 先取りプリントの正答判定で使う基準日。誤答は当日から3日後に設定する */
+  reviewDate?: string,
 ): PersistedProgress {
   const next = countAnswer(state, isCorrect, now);
   const today = getLocalDateString(now);
+  const effectiveReviewDate = isCorrect && reviewDate && reviewDate > today ? reviewDate : today;
   const scheduled = state.textbook.reviews.find((r) => r.key === reviewKey);
   let reviews = scheduled
-    ? applyReview(state.textbook.reviews, scheduled, isCorrect, today, undefined, printKey)
+    ? applyReview(state.textbook.reviews, scheduled, isCorrect, effectiveReviewDate, undefined, printKey)
     : applyReview(
     state.textbook.reviews,
     {
@@ -286,14 +290,14 @@ export function recordTextbookAttempt(
       label: problem.title,
     },
     isCorrect,
-    today,
+    effectiveReviewDate,
     undefined,
     printKey,
   );
   // 同じ型のドリルで間違えた予定は、教科書側で解き直せたら進める
   if (!scheduled && isCorrect && problem.drill && reviews.some((r) => r.key === `drill:${problem.drill}`)) {
     const entry = reviews.find((r) => r.key === `drill:${problem.drill}`)!;
-    reviews = applyReview(reviews, entry, true, today);
+    reviews = applyReview(reviews, entry, true, effectiveReviewDate);
   }
   return {
     ...next,
@@ -301,6 +305,23 @@ export function recordTextbookAttempt(
       ...next.textbook,
       reviews,
       unitStats: bumpUnitStat(next.textbook.unitStats, problem.unitId, problem.level, isCorrect),
+    },
+  };
+}
+
+/** プリントの印刷済み時刻を記録する。ほかのプリントや採点結果は変えない */
+export function markPrintPrinted(
+  state: PersistedProgress,
+  printId: string,
+  now: Date = new Date(),
+): PersistedProgress {
+  if (!state.textbook.prints.some((p) => p.id === printId)) return state;
+  const printedAt = now.toISOString();
+  return {
+    ...state,
+    textbook: {
+      ...state.textbook,
+      prints: state.textbook.prints.map((p) => (p.id === printId ? { ...p, printedAt } : p)),
     },
   };
 }
@@ -321,7 +342,7 @@ export function recordPrintResults(
     const result = results[item.id];
     if (item.result !== null || result === undefined) return item;
     const printKey = `${printId}|${item.id}`;
-    next = recordTextbookAttempt(next, item.problem, result, now, item.reviewKey, printKey);
+    next = recordTextbookAttempt(next, item.problem, result, now, item.reviewKey, printKey, record.date);
     const { unitId, level } = item.problem;
     printLog[printKey] = { unitId, level, correct: result, date: getLocalDateString(now), at };
     return { ...item, result, at };
@@ -493,14 +514,15 @@ function appendTextbookSummary(lines: string[], state: PersistedProgress, today:
     }
   }
 
-  // 今日作ったか、今日結果を入れたプリント
-  const todays = prints.filter((p) => p.date === today || p.enteredOn === today);
+  // 今日が対象日、今日作成、または今日結果を入れたプリント
+  const todays = prints.filter((p) => p.date === today || p.createdOn === today || p.enteredOn === today);
   if (todays.length > 0) {
     lines.push('--- 今日のプリント ---');
     for (const p of todays.slice(0, 3)) {
       const marked = p.items.filter((i) => i.result !== null);
       const wrong = marked.filter((i) => i.result === false).map((i) => i.problem.title);
-      const name = `${p.variant === 'weekday' ? '平日版' : '休日版'}(${p.date})`;
+      const suffix = isAdvancePrint(p, today) ? '・先取り' : '';
+      const name = `${p.variant === 'weekday' ? '平日版' : '休日版'}(${p.date}${suffix})`;
       lines.push(
         marked.length === 0
           ? `・${name}: 結果未入力`

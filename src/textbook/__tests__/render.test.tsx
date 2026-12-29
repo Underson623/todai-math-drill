@@ -2,9 +2,12 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { MathText } from '../../components/MathText';
+import { PrintView } from '../../components/textbook/PrintView';
 import { plainExponents } from '../../engine/mathUtils';
 import { DRILL_MODULES } from '../../engine/modules';
+import { createInitialProgress } from '../../storage/progressStore';
 import { textWidth } from '../figures';
+import { composePrint } from '../print';
 import { fromBank, fromGenerator, UNITS } from '../registry';
 import { makeRng } from '../rng';
 
@@ -174,5 +177,47 @@ describe('頂点の座標ラベル', () => {
       }
     }
     expect(gap).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe('今日のプリントと翌日先取りの表示', () => {
+  it('今日分には曜日と翌日先取りボタンを表示し、先取りバッジは出さない', () => {
+    const base = createInitialProgress('light', new Date(2026, 11, 29));
+    const todayPrint = composePrint(base, 'weekday', '2026-12-29', 'r1', { createdOn: '2026-12-29' });
+    const state = { ...base, textbook: { ...base.textbook, prints: [todayPrint] } };
+    const html = renderToStaticMarkup(
+      <PrintView
+        progress={state}
+        today="2026-12-29"
+        onBack={() => {}}
+        onCreate={() => todayPrint.id}
+        onResults={() => {}}
+      />,
+    );
+    const text = html.replace(/<[^>]+>/g, '');
+    expect(text).toContain('2026-12-29（火）');
+    expect(text).toContain('次の日の分を先取りする（12/30（水）・平日版）');
+    expect(html).not.toContain('class="pr-advance"');
+  });
+
+  it('先取りプリントの紙面ヘッダーには対象日・曜日・先取り・作成日を印字し、今日分へ戻す導線を出す', () => {
+    const base = createInitialProgress('light', new Date(2027, 0, 1));
+    const advancePrint = composePrint(base, 'holiday', '2027-01-02', 'r2', { createdOn: '2027-01-01' });
+    const state = { ...base, textbook: { ...base.textbook, prints: [advancePrint] } };
+    const html = renderToStaticMarkup(
+      <PrintView
+        progress={state}
+        today="2027-01-01"
+        onBack={() => {}}
+        onCreate={() => advancePrint.id}
+        onResults={() => {}}
+      />,
+    );
+    const text = html.replace(/<[^>]+>/g, '');
+    expect(html).toContain('class="pr-advance">先取り</span>');
+    expect(text).toContain('2027-01-02（土）');
+    expect(text).toContain('作成日 2027-01-01（金）');
+    expect(text).toContain('今日分へ戻す');
+    expect(text).toContain('次の日の分を先取りする（1/3（日）・休日版）');
   });
 });
