@@ -62,11 +62,31 @@
 }
 .pr-head {
   flex-wrap: wrap;
-  row-gap: 0;
+  row-gap: 0.4mm;
   border-bottom: 1.5px solid #0f172a;
   padding-bottom: 1.2mm;
   margin-bottom: 2.4mm;
   font-size: 8.6pt;
+}
+.pr-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 1.8mm;
+}
+.pr-advance {
+  display: inline-block;
+  border: 1px solid #0f172a;
+  background: #0f172a;
+  color: #fff;
+  border-radius: 2px;
+  padding: 0 1.4mm;
+  font-size: 7.2pt;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.pr-date {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .pr-foot {
   border-top: 0.8px solid #94a3b8;

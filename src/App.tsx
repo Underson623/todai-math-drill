@@ -20,7 +20,7 @@ import type { UnitTab } from './components/textbook/UnitView';
 import { Practice } from './components/textbook/Practice';
 import { Header } from './components/textbook/shared';
 import { buildExport, combineProgress, importData } from './storage/sync';
-import { getLocalDateString, recordPrintResults, recordTextbookAttempt } from './storage/progressStore';
+import { getLocalDateString, markPrintPrinted, recordPrintResults, recordTextbookAttempt } from './storage/progressStore';
 import { PrintView } from './components/textbook/PrintView';
 import { composePrint } from './textbook/print';
 import type { Variant } from './textbook/print';
@@ -228,8 +228,9 @@ export const App: React.FC = () => {
     return { ok: result.ok, message: result.message };
   };
 
-  const handleCreatePrint = (variant: Variant) => {
-    const record = composePrint(shown, variant, getLocalDateString(), randomSeed());
+  const handleCreatePrint = (variant: Variant, date: string = getLocalDateString()) => {
+    const today = getLocalDateString();
+    const record = composePrint(shown, variant, date, randomSeed(), { createdOn: today });
     updateTextbook((t) => ({ ...t, prints: [record, ...t.prints].slice(0, MAX_PRINTS) }));
     return record.id;
   };
@@ -241,6 +242,7 @@ export const App: React.FC = () => {
         progress={progress}
         onBack={() => setView('home')}
         onCreate={handleCreatePrint}
+        onMarkPrinted={(id) => setProgress((prev) => markPrintPrinted(prev, id))}
         onResults={(id, results) => setProgress((prev) => recordPrintResults(prev, id, results))}
       />
     );

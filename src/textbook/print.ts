@@ -10,10 +10,58 @@ import type { Level, TbProblem, UnitDef } from './types';
 export type Variant = 'weekday' | 'holiday';
 export type Role = 'review' | 'weak' | 'practice' | 'applied' | 'proof';
 
+export const MAX_ADVANCE_DAYS = 14;
+
+const WEEKDAYS_JA = ['日', '月', '火', '水', '木', '金', '土'] as const;
+
 export const PRINT_PLAN = {
   weekday: { practice: 6, applied: 1, review: 2, weak: 1, pages: 4, minutes: '25〜30分' },
   holiday: { practice: 8, applied: 4, review: 4, weak: 2, pages: 6, minutes: '45〜55分' },
 } as const;
+
+function parseDateParts(date: string): [number, number, number] {
+  const [y = 2000, m = 1, d = 1] = date.split('-').map(Number);
+  return [y, m, d];
+}
+
+/** YYYY-MM-DD の曜日番号（0:日〜6:土）。UTC で計算してタイムゾーンずれを避ける */
+export function weekdayOfDate(date: string): number {
+  const [y, m, d] = parseDateParts(date);
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+}
+
+export function weekdayLabel(date: string): string {
+  return WEEKDAYS_JA[weekdayOfDate(date)]!;
+}
+
+/** 対象日の曜日から平日版・休日版を決める */
+export function defaultVariantForDate(date: string): Variant {
+  const day = weekdayOfDate(date);
+  return day === 0 || day === 6 ? 'holiday' : 'weekday';
+}
+
+/** 例: 2026-12-30（水） */
+export function formatDateWithWeekday(date: string): string {
+  return `${date}（${weekdayLabel(date)}）`;
+}
+
+/** 例: 12/30（水） */
+export function shortDateWithWeekday(date: string): string {
+  const [, m, d] = parseDateParts(date);
+  return `${m}/${d}（${weekdayLabel(date)}）`;
+}
+
+/** 2つの YYYY-MM-DD の日数差（to - from） */
+export function diffDays(from: string, to: string): number {
+  const [fy, fm, fd] = parseDateParts(from);
+  const [ty, tm, td] = parseDateParts(to);
+  return Math.round((Date.UTC(ty, tm - 1, td) - Date.UTC(fy, fm - 1, fd)) / 86_400_000);
+}
+
+/** 作成日より先の日付を対象にしたプリントか判定する */
+export function isAdvancePrint(print: Pick<PrintRecord, 'date' | 'createdOn'>, today: string): boolean {
+  return print.createdOn ? print.date > print.createdOn : print.date > today;
+}
 
 /** 現在の単元。指定がなければ、まだ定着していない最初の単元 */
 export function currentUnit(state: PersistedProgress): UnitDef {
@@ -87,8 +135,15 @@ function fromReview(entry: ReviewEntry, seed: string): TbProblem | null {
 
 const isProof = (p: TbProblem) => !!p.proof;
 
-/** 単元の問題を、型が偏らないように順に作る。used と重複しないものを返す */
-function supply(unit: UnitDef, level: Level, seed: string, used: Set<string>, wantProof = false) {
+/** 単元の問題を、型が偏らないように順に作る。avoid との重複は可能なら避け、used とは重複させない */
+function supply(
+  unit: UnitDef,
+  level: Level,
+  seed: string,
+  used: Set<string>,
+  wantProof = false,
+  avoid?: ReadonlySet<string>,
+) {
   const rng = makeRng(`${seed}/${unit.id}/${level}/${wantProof}`);
   const makers = [
     ...unit.generators
@@ -101,15 +156,50 @@ function supply(unit: UnitDef, level: Level, seed: string, used: Set<string>, wa
     .map((x) => x.make);
   let n = 0;
   return (): TbProblem | null => {
+    let fallback: TbProblem | null = null;
     for (let tries = 0; tries < makers.length * 6 && makers.length; tries += 1) {
       const p = makers[n % makers.length]!(n);
       n += 1;
       if (used.has(p.key) || isProof(p) !== wantProof) continue;
-      used.add(p.key);
-      return p;
+      if (!avoid?.has(p.key)) {
+        used.add(p.key);
+        return p;
+      }
+      if (!fallback) fallback = p;
+    }
+    if (fallback) {
+      used.add(fallback.key);
+      return fallback;
     }
     return null;
   };
+}
+
+export interface ComposePrintOptions {
+  /** 作成したローカル日付（YYYY-MM-DD）。先取り判定に使う */
+  createdOn?: string;
+  /** 優先的に重複を避ける問題の key（未指定時は保存済みプリントから集める） */
+  avoidKeys?: ReadonlySet<string>;
+}
+
+function recentProblemKeys(prints: PrintRecord[]): Set<string> {
+  const keys = new Set<string>();
+  for (const print of prints) {
+    for (const item of print.items) keys.add(item.problem.key);
+  }
+  return keys;
+}
+
+/** 別の日付の未採点プリントにすでに入っている復習キーを集める */
+function pendingReviewKeysOnOtherDates(prints: PrintRecord[], date: string): Set<string> {
+  const keys = new Set<string>();
+  for (const print of prints) {
+    if (print.date === date) continue;
+    for (const item of print.items) {
+      if (item.reviewKey && item.result === null) keys.add(item.reviewKey);
+    }
+  }
+  return keys;
 }
 
 export function composePrint(
@@ -117,10 +207,15 @@ export function composePrint(
   variant: Variant,
   date: string,
   seed: string,
+  options?: ComposePrintOptions,
 ): PrintRecord {
   const plan = PRINT_PLAN[variant];
   const unit = currentUnit(state);
   const used = new Set<string>();
+  const avoid = options?.avoidKeys ?? recentProblemKeys(state.textbook.prints);
+  const pendingOtherReviews = pendingReviewKeysOnOtherDates(state.textbook.prints, date);
+  // 日付と版をシードへ混ぜ、同じ乱数文字列でも日付ごとに別の出題になるようにする
+  const baseSeed = `${date}/${variant}/${seed}`;
   const items: PrintItem[] = [];
   const add = (role: Role, problem: TbProblem | null, reviewKey?: string) => {
     if (problem) {
@@ -133,14 +228,28 @@ export function composePrint(
   // 混ぜてよいのは、解いた記録のある単元と現在の単元だけ
   const allowed = learnedUnitIds(state).add(unit.id);
 
-  // 復習期限: 記述問題は STEP 3 の形でしか出せないので除く
+  // 復習期限: 別の日付の未採点プリントと重ならない予定を先に選ぶ。記述問題は STEP 3 の形でしか出せないので除く
+  const due = dueReviews(state.textbook.reviews, date);
+  const orderedDue = [
+    ...due.filter((e) => !pendingOtherReviews.has(e.key)),
+    ...due.filter((e) => pendingOtherReviews.has(e.key)),
+  ];
   let reviews = 0;
-  for (const entry of dueReviews(state.textbook.reviews, date)) {
+  for (const entry of orderedDue) {
     if (reviews >= plan.review) break;
-    const p = fromReview(entry, `${seed}-review-${reviews}`);
-    if (!p || isProof(p) || used.has(p.key) || !allowed.has(p.unitId)) continue;
-    used.add(p.key);
-    add('review', p, entry.key);
+    let chosen: TbProblem | null = null;
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      const candidate = fromReview(entry, `${baseSeed}-review-${reviews}-${attempt}`);
+      if (!candidate || isProof(candidate) || used.has(candidate.key) || !allowed.has(candidate.unitId)) continue;
+      if (!avoid.has(candidate.key)) {
+        chosen = candidate;
+        break;
+      }
+      if (!chosen) chosen = candidate;
+    }
+    if (!chosen) continue;
+    used.add(chosen.key);
+    add('review', chosen, entry.key);
     reviews += 1;
   }
 
@@ -149,31 +258,43 @@ export function composePrint(
     if (weak >= plan.weak) break;
     const target = getUnit(source.unitId)!;
     if (!allowed.has(target.id)) continue;
-    const p = source.drill
-      ? fromDrill(source.drill, `${seed}-weak-${weak}`)
-      : supply(target, 'practice', `${seed}-weak`, used)();
-    if (!p || isProof(p) || !allowed.has(p.unitId)) continue;
-    used.add(p.key);
-    add('weak', p);
+    let chosen: TbProblem | null = null;
+    if (source.drill) {
+      for (let attempt = 0; attempt < 4; attempt += 1) {
+        const candidate = fromDrill(source.drill, `${baseSeed}-weak-${weak}-${attempt}`);
+        if (!candidate || isProof(candidate) || used.has(candidate.key) || !allowed.has(candidate.unitId)) continue;
+        if (!avoid.has(candidate.key)) {
+          chosen = candidate;
+          break;
+        }
+        if (!chosen) chosen = candidate;
+      }
+    } else {
+      const candidate = supply(target, 'practice', `${baseSeed}-weak`, used, false, avoid)();
+      if (candidate && !isProof(candidate) && allowed.has(candidate.unitId)) chosen = candidate;
+    }
+    if (!chosen) continue;
+    used.add(chosen.key);
+    add('weak', chosen);
     weak += 1;
   }
 
-  const practice = supply(unit, 'practice', seed, used);
+  const practice = supply(unit, 'practice', baseSeed, used, false, avoid);
   while (items.length < plan.practice) if (!add('practice', practice())) break;
 
   // 演習: 現在の単元が中心。休日版の後半は、解いたことのある単元を混ぜる
-  const applied = supply(unit, 'applied', seed, used);
+  const applied = supply(unit, 'applied', baseSeed, used, false, avoid);
   const own = variant === 'holiday' ? 2 : plan.applied;
   let appliedCount = 0;
   while (appliedCount < own && add('applied', applied())) appliedCount += 1;
-  const rng = makeRng(`${seed}/mix`);
+  const rng = makeRng(`${baseSeed}/mix`);
   const others = UNITS.filter((u) => u.id !== unit.id && allowed.has(u.id))
     .map((u) => ({ u, order: rng() }))
     .sort((a, b) => a.order - b.order)
     .map((x) => x.u);
   for (const u of others) {
     if (appliedCount >= plan.applied) break;
-    if (add('applied', supply(u, 'applied', seed, used)())) appliedCount += 1;
+    if (add('applied', supply(u, 'applied', baseSeed, used, false, avoid)())) appliedCount += 1;
   }
   // 足りない分は現在の単元の別の問題で埋める（記述だけの単元は練習問題を使う）
   while (appliedCount < plan.applied && add('applied', applied() ?? practice())) appliedCount += 1;
@@ -184,14 +305,22 @@ export function composePrint(
   const proofProblem = () => {
     for (const target of proofUnits) {
       const p =
-        supply(target, 'applied', seed, used, true)() ?? supply(target, 'practice', seed, used, true)();
+        supply(target, 'applied', baseSeed, used, true, avoid)() ??
+        supply(target, 'practice', baseSeed, used, true, avoid)();
       if (p) return p;
     }
     return applied() ?? practice();
   };
   add('proof', proofProblem());
 
-  return { id: `${date}-${variant}-${seed}`, date, variant, unitId: unit.id, items };
+  return {
+    id: `${date}-${variant}-${seed}`,
+    date,
+    ...(options?.createdOn ? { createdOn: options.createdOn } : {}),
+    variant,
+    unitId: unit.id,
+    items,
+  };
 }
 
 export const roleOf = (item: PrintItem) => item.id.split('-')[0] as Role;

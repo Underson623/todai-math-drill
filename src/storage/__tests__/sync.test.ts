@@ -3,15 +3,18 @@ import {
   buildProgressSummaryText,
   createInitialProgress,
   loadProgress,
+  markPrintPrinted,
   recordAttempt,
   recordPrintResults,
   recordTextbookAttempt,
+  saveProgress,
   STORAGE_KEY,
   type PersistedProgress,
 } from '../progressStore';
 import { buildExport, combineProgress, importData } from '../sync';
 import { DRILL_MODULES } from '../../engine/modules';
 import { createSeededRng } from '../../engine/mathUtils';
+import { composePrint } from '../../textbook/print';
 import { problemFromSource, UNITS } from '../../textbook/registry';
 
 afterEach(() => {
@@ -118,6 +121,61 @@ describe('記録の書き出しと統合', () => {
     const { phone, pc } = twoDevices();
     const merged = ok(importData(pc, buildExport(phone, at(2))));
     expect(buildProgressSummaryText(combineProgress(merged))).toContain('累計: 4問');
+  });
+
+  it('今日分と翌日先取りプリントを2台で統合しても重複せず、印刷・作成情報を保つ', () => {
+    let pc = { ...createInitialProgress('light', at(1)), deviceId: 'pc-1' };
+    const todayPrint = composePrint(pc, 'weekday', '2030-01-01', 'd1', { createdOn: '2030-01-01' });
+    pc = { ...pc, textbook: { ...pc.textbook, prints: [todayPrint] } };
+    pc = markPrintPrinted(pc, todayPrint.id, at(1, 9));
+    const tomorrowPrint = composePrint(pc, 'weekday', '2030-01-02', 'd2', { createdOn: '2030-01-01' });
+    pc = { ...pc, textbook: { ...pc.textbook, prints: [tomorrowPrint, ...pc.textbook.prints] } };
+
+    // PC からスマホへ持ち出し、両端末で同じ翌日分を採点してから統合する
+    let phone = ok(importData({ ...createInitialProgress('light', at(1)), deviceId: 'phone-1' }, buildExport(pc, at(1, 10))));
+    const ids = tomorrowPrint.items.map((i) => i.id);
+    pc = recordPrintResults(pc, tomorrowPrint.id, Object.fromEntries(ids.map((id) => [id, true])), at(1, 11));
+    phone = recordPrintResults(phone, tomorrowPrint.id, Object.fromEntries(ids.map((id) => [id, false])), at(1, 12));
+    phone = markPrintPrinted(phone, tomorrowPrint.id, at(1, 12));
+
+    const mergedPc = ok(importData(pc, buildExport(phone, at(1, 13))));
+    const mergedAgain = ok(importData(mergedPc, buildExport(phone, at(1, 13))));
+    expect(mergedPc.textbook.prints).toHaveLength(2);
+    const mergedToday = mergedPc.textbook.prints.find((p) => p.id === todayPrint.id)!;
+    const mergedTomorrow = mergedPc.textbook.prints.find((p) => p.id === tomorrowPrint.id)!;
+    expect(mergedToday.printedAt).toBe(at(1, 9).toISOString());
+    expect(mergedTomorrow.createdOn).toBe('2030-01-01');
+    expect(mergedTomorrow.printedAt).toBe(at(1, 12).toISOString());
+    // 後から入力したスマホ側の結果を採用し、解答数は1回分だけ数える
+    expect(mergedTomorrow.items.every((i) => i.result === false)).toBe(true);
+    expect(combineProgress(mergedPc).totalAnswered).toBe(ids.length);
+    expect(combineProgress(mergedPc).totalCorrect).toBe(0);
+    expect(combineProgress(mergedAgain).totalAnswered).toBe(ids.length);
+  });
+
+  it('localStorage への保存と読み込みで先取り情報と旧形式プリントの両方を維持する', () => {
+    const store = new Map<string, string>();
+    (globalThis as { window?: unknown }).window = {
+      localStorage: {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => store.set(k, v),
+      },
+    };
+    let state = createInitialProgress('light', at(1));
+    const legacyPrint = composePrint(state, 'weekday', '2030-01-01', 'old');
+    const advancePrint = composePrint(state, 'holiday', '2030-01-02', 'new', { createdOn: '2030-01-01' });
+    state = { ...state, textbook: { ...state.textbook, prints: [advancePrint, legacyPrint] } };
+    state = markPrintPrinted(state, advancePrint.id, at(1, 15));
+    saveProgress(state);
+
+    const reloaded = loadProgress();
+    expect(reloaded.textbook.prints).toHaveLength(2);
+    const loadedAdv = reloaded.textbook.prints.find((p) => p.id === advancePrint.id)!;
+    const loadedOld = reloaded.textbook.prints.find((p) => p.id === legacyPrint.id)!;
+    expect(loadedAdv.createdOn).toBe('2030-01-01');
+    expect(loadedAdv.printedAt).toBe(at(1, 15).toISOString());
+    expect(loadedOld.createdOn).toBeUndefined();
+    expect(loadedOld.printedAt).toBeUndefined();
   });
 });
 
