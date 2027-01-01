@@ -177,6 +177,92 @@ describe('記録の書き出しと統合', () => {
     expect(loadedOld.createdOn).toBeUndefined();
     expect(loadedOld.printedAt).toBeUndefined();
   });
+
+  it('同日・同版・別単元のプリントを2台で統合しても重複せず、それぞれの採点と印刷状態を保つ', () => {
+    let pc = { ...createInitialProgress('light', at(1)), deviceId: 'pc-u' };
+    const ratioPrint = composePrint(pc, 'weekday', '2030-01-01', 'same', {
+      createdOn: '2030-01-01',
+      unitId: 'ratio',
+    });
+    const quadPrint = composePrint(pc, 'weekday', '2030-01-01', 'same', {
+      createdOn: '2030-01-01',
+      unitId: 'quadratic-eq',
+    });
+    expect(ratioPrint.id).not.toBe(quadPrint.id);
+    pc = { ...pc, textbook: { ...pc.textbook, prints: [quadPrint, ratioPrint] } };
+    pc = markPrintPrinted(pc, ratioPrint.id, at(1, 9));
+
+    let phone = ok(
+      importData({ ...createInitialProgress('light', at(1)), deviceId: 'phone-u' }, buildExport(pc, at(1, 10))),
+    );
+    const ratioIds = ratioPrint.items.map((i) => i.id);
+    const quadIds = quadPrint.items.map((i) => i.id);
+    // PC とスマホ両方で比と割合を入力し、スマホだけ 2次方程式を入力する
+    pc = recordPrintResults(pc, ratioPrint.id, Object.fromEntries(ratioIds.map((id) => [id, true])), at(1, 11));
+    phone = recordPrintResults(phone, ratioPrint.id, Object.fromEntries(ratioIds.map((id) => [id, true])), at(1, 12));
+    phone = recordPrintResults(phone, quadPrint.id, Object.fromEntries(quadIds.map((id) => [id, false])), at(1, 13));
+    phone = markPrintPrinted(phone, quadPrint.id, at(1, 13));
+
+    const merged = ok(importData(pc, buildExport(phone, at(1, 14))));
+    const mergedAgain = ok(importData(merged, buildExport(phone, at(1, 14))));
+    expect(merged.textbook.prints).toHaveLength(2);
+    const savedRatio = merged.textbook.prints.find((p) => p.id === ratioPrint.id)!;
+    const savedQuad = merged.textbook.prints.find((p) => p.id === quadPrint.id)!;
+    expect(savedRatio.printedAt).toBe(at(1, 9).toISOString());
+    expect(savedRatio.items.every((i) => i.result === true)).toBe(true);
+    expect(savedQuad.printedAt).toBe(at(1, 13).toISOString());
+    expect(savedQuad.items.every((i) => i.result === false)).toBe(true);
+    const combined = combineProgress(merged);
+    expect(combined.totalAnswered).toBe(ratioIds.length + quadIds.length);
+    expect(combined.totalCorrect).toBe(ratioIds.length);
+    expect(combineProgress(mergedAgain).totalAnswered).toBe(ratioIds.length + quadIds.length);
+  });
+
+  it('PR#5以前・PR#5形式・単元ID付き新形式のプリントが混在しても読み込みと統合が壊れない', () => {
+    const store = new Map<string, string>();
+    (globalThis as { window?: unknown }).window = {
+      localStorage: {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => store.set(k, v),
+      },
+    };
+    const baseState = { ...createInitialProgress('light', at(1)), deviceId: 'dev-compat' };
+    const prePr5Print = {
+      ...composePrint(baseState, 'weekday', '2029-12-28', 'legacy1', { unitId: 'ratio' }),
+      id: '2029-12-28-weekday-legacy1',
+    };
+    delete prePr5Print.createdOn;
+    const pr5Print = {
+      ...composePrint(baseState, 'weekday', '2029-12-29', 'pr5seed', {
+        createdOn: '2029-12-28',
+        unitId: 'expand-factor',
+      }),
+      id: '2029-12-29-weekday-pr5seed',
+      printedAt: at(1, 8).toISOString(),
+    };
+    const newPrint = composePrint(baseState, 'weekday', '2030-01-01', 'new1', {
+      createdOn: '2030-01-01',
+      unitId: 'quadratic-eq',
+    });
+    const saved = {
+      ...baseState,
+      textbook: { ...baseState.textbook, prints: [newPrint, pr5Print, prePr5Print] },
+    };
+    saveProgress(saved);
+
+    const reloaded = loadProgress();
+    expect(reloaded.textbook.prints.map((p) => p.id)).toEqual([
+      newPrint.id,
+      pr5Print.id,
+      prePr5Print.id,
+    ]);
+    const peer = ok(
+      importData({ ...createInitialProgress('light', at(1)), deviceId: 'dev-peer' }, buildExport(reloaded, at(1, 10))),
+    );
+    expect(peer.textbook.prints.map((p) => p.id)).toContain(prePr5Print.id);
+    expect(peer.textbook.prints.map((p) => p.id)).toContain(pr5Print.id);
+    expect(peer.textbook.prints.map((p) => p.id)).toContain(newPrint.id);
+  });
 });
 
 /** 教科書モード追加前の保存形式（値はすべて架空） */

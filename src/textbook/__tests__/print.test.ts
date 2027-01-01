@@ -208,3 +208,85 @@ describe('翌日先取りプリント', () => {
     expect(summary).toContain(`平日版(${tomorrow}・先取り)`);
   });
 });
+
+describe('プリント画面の単元選択と同日別単元の分離', () => {
+  it('全単元で unitId を直接指定して組み立てられ、元の currentUnitId は変えない', () => {
+    for (const unit of UNITS) {
+      const print = composePrint(base, 'weekday', '2026-12-30', 'u1', {
+        createdOn: '2026-12-30',
+        unitId: unit.id,
+      });
+      expect(print.unitId).toBe(unit.id);
+      expect(print.id).toBe(`2026-12-30-weekday-${unit.id}-u1`);
+      expect(base.textbook.currentUnitId).toBeNull();
+      const roles = print.items.map(roleOf);
+      expect(roles.filter((r) => r === 'practice'), unit.id).toHaveLength(PRINT_PLAN.weekday.practice);
+      expect(roles.filter((r) => r === 'applied'), unit.id).toHaveLength(PRINT_PLAN.weekday.applied);
+      expect(roles.filter((r) => r === 'proof'), unit.id).toHaveLength(1);
+      expect(new Set(print.items.map((i) => i.problem.key)).size, unit.id).toBe(print.items.length);
+    }
+  });
+
+  it('同日・同版で別単元を作ってもIDが衝突せず、先のプリントの印刷済み状態と採点結果を保持する', () => {
+    const t1 = new Date(2026, 11, 30, 9);
+    const t2 = new Date(2026, 11, 30, 10);
+    let state = createInitialProgress('light', t1);
+
+    const ratioPrint = composePrint(state, 'weekday', '2026-12-30', 'same-seed', {
+      createdOn: '2026-12-30',
+      unitId: 'ratio',
+    });
+    state = { ...state, textbook: { ...state.textbook, prints: [ratioPrint] } };
+    state = markPrintPrinted(state, ratioPrint.id, t1);
+    state = recordPrintResults(state, ratioPrint.id, { [ratioPrint.items[0]!.id]: true }, t1);
+
+    const quadPrint = composePrint(state, 'weekday', '2026-12-30', 'same-seed', {
+      createdOn: '2026-12-30',
+      unitId: 'quadratic-eq',
+    });
+    expect(quadPrint.id).not.toBe(ratioPrint.id);
+    expect(quadPrint.unitId).toBe('quadratic-eq');
+    expect(quadPrint.items.every((i) => i.problem.unitId === 'quadratic-eq')).toBe(true);
+
+    state = {
+      ...state,
+      textbook: { ...state.textbook, prints: [quadPrint, ...state.textbook.prints].slice(0, MAX_PRINTS) },
+    };
+    state = recordPrintResults(state, quadPrint.id, { [quadPrint.items[0]!.id]: false }, t2);
+
+    const savedRatio = state.textbook.prints.find((p) => p.id === ratioPrint.id)!;
+    const savedQuad = state.textbook.prints.find((p) => p.id === quadPrint.id)!;
+    expect(savedRatio.printedAt).toBe(t1.toISOString());
+    expect(savedRatio.items[0]!.result).toBe(true);
+    expect(savedQuad.printedAt).toBeUndefined();
+    expect(savedQuad.items[0]!.result).toBe(false);
+    expect(state.totalAnswered).toBe(2);
+    expect(state.totalCorrect).toBe(1);
+    expect(state.textbook.unitStats.ratio?.practiceCorrect).toBe(1);
+    expect(state.textbook.unitStats['quadratic-eq']?.practiceAttempts).toBe(1);
+    expect(state.textbook.unitStats['quadratic-eq']?.practiceCorrect).toBe(0);
+    // 誤答した 2次方程式の問題が3日後の復習予定に入る
+    expect(state.textbook.reviews.some((r) => r.unitId === 'quadratic-eq' && r.due === '2027-01-02')).toBe(true);
+  });
+
+  it('選択中の単元で翌日分を先取り作成でき、サマリーにも単元名が出る', () => {
+    const todayStr = createInitialProgress('light').todayDate;
+    const tomorrow = (() => {
+      const [y, m, d] = todayStr.split('-').map(Number);
+      const t = new Date(y!, m! - 1, d! + 1);
+      const p = (n: number) => String(n).padStart(2, '0');
+      return `${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())}`;
+    })();
+    let state = createInitialProgress('light');
+    const quadAdvance = composePrint(state, defaultVariantForDate(tomorrow), tomorrow, 'q-adv', {
+      createdOn: todayStr,
+      unitId: 'quadratic-eq',
+    });
+    expect(quadAdvance.unitId).toBe('quadratic-eq');
+    expect(isAdvancePrint(quadAdvance, todayStr)).toBe(true);
+    state = { ...state, textbook: { ...state.textbook, prints: [quadAdvance] } };
+    const summary = buildProgressSummaryText(state);
+    expect(summary).toContain('2次方程式');
+    expect(summary).toContain('先取り');
+  });
+});

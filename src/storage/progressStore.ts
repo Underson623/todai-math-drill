@@ -522,7 +522,8 @@ function appendTextbookSummary(lines: string[], state: PersistedProgress, today:
       const marked = p.items.filter((i) => i.result !== null);
       const wrong = marked.filter((i) => i.result === false).map((i) => i.problem.title);
       const suffix = isAdvancePrint(p, today) ? '・先取り' : '';
-      const name = `${p.variant === 'weekday' ? '平日版' : '休日版'}(${p.date}${suffix})`;
+      const unitTitle = UNITS.find((u) => u.id === p.unitId)?.title;
+      const name = `${p.variant === 'weekday' ? '平日版' : '休日版'}(${p.date}${suffix})${unitTitle ? ` ${unitTitle}` : ''}`;
       lines.push(
         marked.length === 0
           ? `・${name}: 結果未入力`

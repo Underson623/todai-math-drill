@@ -4,6 +4,7 @@ import { getLocalDateString } from '../../storage/progressStore';
 import type { PersistedProgress } from '../../storage/progressStore';
 import { difficultyLabel, difficultyRange } from '../../textbook/label';
 import {
+  currentUnit,
   defaultVariantForDate,
   diffDays,
   formatDateWithWeekday,
@@ -14,7 +15,7 @@ import {
   shortDateWithWeekday,
 } from '../../textbook/print';
 import type { Role, Variant } from '../../textbook/print';
-import { getUnit } from '../../textbook/registry';
+import { getUnit, UNITS } from '../../textbook/registry';
 import { addDays } from '../../textbook/state';
 import type { PrintItem, PrintRecord } from '../../textbook/state';
 import type { Field, Lesson, UnitDef } from '../../textbook/types';
@@ -426,8 +427,10 @@ function printStatusSuffix(print: PrintRecord): string {
 interface Props {
   progress: PersistedProgress;
   onBack: () => void;
-  /** 指定した対象日・版で新しいプリントを作って保存し、その ID を返す */
-  onCreate: (variant: Variant, date: string) => string;
+  /** 指定した対象日・版・単元で新しいプリントを作って保存し、その ID を返す */
+  onCreate: (variant: Variant, date: string, unitId: string) => string;
+  /** 教科書の「現在の単元」を更新する */
+  onSetCurrentUnit?: (unitId: string) => void;
   onMarkPrinted?: (printId: string) => void;
   onResults: (printId: string, results: Record<string, boolean>) => void;
   /** テスト用に今日の日付を指定する */
@@ -438,37 +441,55 @@ export const PrintView: React.FC<Props> = ({
   progress,
   onBack,
   onCreate,
+  onSetCurrentUnit,
   onMarkPrinted,
   onResults,
   today: todayProp,
 }) => {
   const today = todayProp ?? getLocalDateString();
   const prints = progress.textbook.prints;
+  const currentTextbookUnit = currentUnit(progress);
   const [selected, setSelected] = useState<string | null>(prints[0]?.id ?? null);
   const [targetDate, setTargetDate] = useState<string>(() => {
     const first = prints[0]?.date;
     return first && first >= today && diffDays(today, first) <= MAX_ADVANCE_DAYS ? first : today;
   });
+  const [targetUnitId, setTargetUnitId] = useState<string>(() => currentUnit(progress).id);
   const [withAnswers, setWithAnswers] = useState(false);
   const [marks, setMarks] = useState<Record<string, boolean>>({});
   const scale = useSheetScale();
   const print = prints.find((p) => p.id === selected);
   const unit = print ? getUnit(print.unitId) : undefined;
+  const targetUnit = getUnit(targetUnitId) ?? currentTextbookUnit;
+  const targetUnitIndex = UNITS.findIndex((u) => u.id === targetUnit.id);
+  const isCurrentTextbookUnit = targetUnit.id === currentTextbookUnit.id;
+  const phase0Units = UNITS.filter((u) => u.phase === 'phase0');
+  const phase1Units = UNITS.filter((u) => u.phase === 'phase1');
 
   const targetOffset = diffDays(today, targetDate);
   const recommendedVariant = defaultVariantForDate(targetDate);
   const variants: Variant[] =
     recommendedVariant === 'holiday' ? ['holiday', 'weekday'] : ['weekday', 'holiday'];
 
-  const createForDate = (v: Variant, date: string) => {
+  const createPrint = (v: Variant, date: string, unitId: string) => {
     setTargetDate(date);
-    setSelected(onCreate(v, date));
+    setTargetUnitId(unitId);
+    setSelected(onCreate(v, date, unitId));
     setMarks({});
   };
 
   const selectDate = (date: string) => {
     setTargetDate(date);
-    const existing = prints.find((p) => p.date === date);
+    const existing = prints.find((p) => p.date === date && p.unitId === targetUnit.id);
+    if (existing) {
+      setSelected(existing.id);
+      setMarks({});
+    }
+  };
+
+  const selectUnit = (nextUnitId: string) => {
+    setTargetUnitId(nextUnitId);
+    const existing = prints.find((p) => p.date === targetDate && p.unitId === nextUnitId);
     if (existing) {
       setSelected(existing.id);
       setMarks({});
@@ -482,8 +503,26 @@ export const PrintView: React.FC<Props> = ({
     selectDate(next);
   };
 
+  const handleStepUnit = (delta: number) => {
+    const next = UNITS[targetUnitIndex + delta];
+    if (!next) return;
+    selectUnit(next.id);
+  };
+
   const handleReturnToday = () => {
     selectDate(today);
+  };
+
+  const handleReturnTodayPrint = () => {
+    setTargetDate(today);
+    const matched =
+      prints.find((p) => p.date === today && p.unitId === targetUnit.id) ??
+      prints.find((p) => p.date === today);
+    if (matched) {
+      setSelected(matched.id);
+      if (getUnit(matched.unitId)) setTargetUnitId(matched.unitId);
+      setMarks({});
+    }
   };
 
   const handlePrint = () => {
@@ -502,24 +541,24 @@ export const PrintView: React.FC<Props> = ({
   const nextDate = addDays(anchorDate, 1);
   const canAdvanceNext = diffDays(today, nextDate) <= MAX_ADVANCE_DAYS;
   const nextVariant = defaultVariantForDate(nextDate);
-  const existingNextPrint = prints.find((p) => p.date === nextDate);
-  const hasSavedForTarget = prints.some((p) => p.date === targetDate);
-  const isShowingOtherDate = !!print && print.date !== targetDate;
+  const existingNextPrint = prints.find((p) => p.date === nextDate && p.unitId === targetUnit.id);
+  const hasSavedForTarget = prints.some((p) => p.date === targetDate && p.unitId === targetUnit.id);
+  const isShowingOtherTarget = !!print && (print.date !== targetDate || print.unitId !== targetUnit.id);
 
   const stepperButton =
     'min-h-[44px] rounded-[10px] border border-[var(--border)] bg-[var(--bg-surface)] px-3 text-[13px] font-semibold text-[var(--ink)] flex items-center justify-center gap-1 disabled:opacity-40';
   const neutralCreateButton =
     'min-h-[44px] rounded-[10px] border border-[var(--border)] bg-[var(--bg-surface)] text-[var(--ink)] font-semibold text-[14px] flex items-center justify-center gap-2 px-3';
-  const emphasizeCreate = !print || (isShowingOtherDate && !hasSavedForTarget);
+  const emphasizeCreate = !print || (isShowingOtherTarget && !hasSavedForTarget);
 
   return (
     <div className="pr-root">
       <div className="pr-screen text-[var(--ink)]">
         <Header title="今日のプリント" onBack={onBack} />
         <div className="max-w-[794px] mx-auto px-4 py-3 space-y-3">
-          {/* 対象日の切替と新規作成 */}
+          {/* 対象日・単元の切替と新規作成 */}
           <section
-            aria-label="対象日とプリント作成"
+            aria-label="対象日・単元とプリント作成"
             className="rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5 space-y-3"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -568,6 +607,85 @@ export const PrintView: React.FC<Props> = ({
               </div>
             </div>
 
+            <div className="border-t border-[var(--border-subtle)] pt-3 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2 min-w-0">
+                  <label htmlFor="print-unit-select" className="text-[12px] text-[var(--ink-muted)]">
+                    作成する単元
+                  </label>
+                  {isCurrentTextbookUnit && (
+                    <span className="inline-flex items-center gap-1 rounded-[6px] bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent)]">
+                      <Check className="w-3 h-3" aria-hidden="true" />
+                      教科書の現在の単元
+                    </span>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    className={stepperButton}
+                    disabled={targetUnitIndex <= 0}
+                    onClick={() => handleStepUnit(-1)}
+                  >
+                    <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+                    前の単元
+                  </button>
+                  <button
+                    type="button"
+                    className={stepperButton}
+                    disabled={targetUnitIndex < 0 || targetUnitIndex >= UNITS.length - 1}
+                    onClick={() => handleStepUnit(1)}
+                  >
+                    次の単元
+                    <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                <select
+                  id="print-unit-select"
+                  aria-label="作成する単元"
+                  className="w-full sm:flex-1 min-w-0 min-h-[44px] rounded-[10px] border border-[var(--border)] bg-[var(--bg-surface)] px-2.5 text-[14px] font-semibold text-[var(--ink)]"
+                  value={targetUnit.id}
+                  onChange={(e) => selectUnit(e.target.value)}
+                >
+                  <optgroup label="Phase 0（中学範囲）">
+                    {phase0Units.map((u) => (
+                      <option key={u.id} value={u.id}>
+                        {u.order}. {u.title}
+                        {u.id === currentTextbookUnit.id ? '（現在の単元）' : ''}
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="Phase 1（高校の入口）">
+                    {phase1Units.map((u) => (
+                      <option key={u.id} value={u.id}>
+                        {u.order}. {u.title}
+                        {u.id === currentTextbookUnit.id ? '（現在の単元）' : ''}
+                      </option>
+                    ))}
+                  </optgroup>
+                </select>
+                {!isCurrentTextbookUnit && onSetCurrentUnit && (
+                  <button
+                    type="button"
+                    className={`${stepperButton} shrink-0 whitespace-nowrap`}
+                    onClick={() => onSetCurrentUnit(targetUnit.id)}
+                  >
+                    現在の単元にも設定する
+                  </button>
+                )}
+              </div>
+
+              {!isCurrentTextbookUnit && (
+                <p className="text-[12px] text-[var(--ink-muted)] leading-relaxed">
+                  この画面では「{targetUnit.title}」でプリントを作成します。教科書の現在の単元は「
+                  {currentTextbookUnit.title}」のままです。
+                </p>
+              )}
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {variants.map((v, i) => (
                 <button
@@ -576,7 +694,7 @@ export const PrintView: React.FC<Props> = ({
                   className={
                     i === 0 ? (emphasizeCreate ? primaryButton : secondaryButton) : neutralCreateButton
                   }
-                  onClick={() => createForDate(v, targetDate)}
+                  onClick={() => createPrint(v, targetDate, targetUnit.id)}
                 >
                   {VARIANT_LABEL[v]}を作る（{PRINT_PLAN[v].pages}ページ）
                 </button>
@@ -597,9 +715,10 @@ export const PrintView: React.FC<Props> = ({
                 </>
               )}
             </p>
-            {isShowingOtherDate && !hasSavedForTarget && (
+            {isShowingOtherTarget && !hasSavedForTarget && (
               <p className="text-[12px] text-[var(--accent)] font-medium">
-                {shortDateWithWeekday(targetDate)}のプリントはまだ作成されていません。上のボタンから作成できます。
+                {shortDateWithWeekday(targetDate)}・{targetUnit.title}
+                のプリントはまだ作成されていません。上のボタンから作成できます。
               </p>
             )}
           </section>
@@ -615,8 +734,13 @@ export const PrintView: React.FC<Props> = ({
                   setSelected(id);
                   setMarks({});
                   const found = prints.find((p) => p.id === id);
-                  if (found && found.date >= today && diffDays(today, found.date) <= MAX_ADVANCE_DAYS) {
-                    setTargetDate(found.date);
+                  if (found) {
+                    if (found.date >= today && diffDays(today, found.date) <= MAX_ADVANCE_DAYS) {
+                      setTargetDate(found.date);
+                    }
+                    if (getUnit(found.unitId)) {
+                      setTargetUnitId(found.unitId);
+                    }
                   }
                 }}
               >
@@ -684,14 +808,15 @@ export const PrintView: React.FC<Props> = ({
                   {canAdvanceNext && (
                     <button
                       type="button"
-                      className={`flex-1 flex-wrap py-2 ${secondaryButton}`}
+                      className={`flex-1 flex-wrap py-2 text-center ${secondaryButton}`}
                       onClick={() => {
                         if (existingNextPrint) {
                           setSelected(existingNextPrint.id);
                           setTargetDate(existingNextPrint.date);
+                          setTargetUnitId(existingNextPrint.unitId);
                           setMarks({});
                         } else {
-                          createForDate(nextVariant, nextDate);
+                          createPrint(nextVariant, nextDate, targetUnit.id);
                         }
                       }}
                     >
@@ -699,9 +824,10 @@ export const PrintView: React.FC<Props> = ({
                         <CalendarPlus className="w-4 h-4 shrink-0" aria-hidden="true" />
                         {existingNextPrint ? '次の日の分を開く' : '次の日の分を先取りする'}
                       </span>
-                      <span className="whitespace-nowrap tabular-nums text-[13px]">
+                      <span className="tabular-nums text-[13px] font-medium">
                         （{shortDateWithWeekday(nextDate)}・
-                        {VARIANT_LABEL[existingNextPrint ? existingNextPrint.variant : nextVariant]}）
+                        {VARIANT_LABEL[existingNextPrint ? existingNextPrint.variant : nextVariant]}・
+                        {targetUnit.title}）
                       </span>
                     </button>
                   )}
@@ -709,7 +835,7 @@ export const PrintView: React.FC<Props> = ({
                     <button
                       type="button"
                       className={stepperButton}
-                      onClick={handleReturnToday}
+                      onClick={handleReturnTodayPrint}
                     >
                       <RotateCcw className="w-4 h-4 shrink-0" aria-hidden="true" />
                       今日分へ戻す
