@@ -94,7 +94,8 @@
   }
 
   button:focus-visible,
-  [role="button"]:focus-visible {
+  [role="button"]:focus-visible,
+  select:focus-visible {
     outline: 3px solid var(--accent);
     outline-offset: 2px;
   }

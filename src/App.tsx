@@ -228,9 +228,16 @@ export const App: React.FC = () => {
     return { ok: result.ok, message: result.message };
   };
 
-  const handleCreatePrint = (variant: Variant, date: string = getLocalDateString()) => {
+  const handleCreatePrint = (
+    variant: Variant,
+    date: string = getLocalDateString(),
+    targetUnitId?: string,
+  ) => {
     const today = getLocalDateString();
-    const record = composePrint(shown, variant, date, randomSeed(), { createdOn: today });
+    const record = composePrint(shown, variant, date, randomSeed(), {
+      createdOn: today,
+      unitId: targetUnitId,
+    });
     updateTextbook((t) => ({ ...t, prints: [record, ...t.prints].slice(0, MAX_PRINTS) }));
     return record.id;
   };
@@ -239,9 +246,10 @@ export const App: React.FC = () => {
   if (view === 'print') {
     return (
       <PrintView
-        progress={progress}
+        progress={shown}
         onBack={() => setView('home')}
         onCreate={handleCreatePrint}
+        onSetCurrentUnit={(id) => updateTextbook((t) => ({ ...t, currentUnitId: id }))}
         onMarkPrinted={(id) => setProgress((prev) => markPrintPrinted(prev, id))}
         onResults={(id, results) => setProgress((prev) => recordPrintResults(prev, id, results))}
       />

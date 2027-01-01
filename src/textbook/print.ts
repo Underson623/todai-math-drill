@@ -180,6 +180,8 @@ export interface ComposePrintOptions {
   createdOn?: string;
   /** 優先的に重複を避ける問題の key（未指定時は保存済みプリントから集める） */
   avoidKeys?: ReadonlySet<string>;
+  /** 作成する単元の ID（未指定時は現在の単元を使う） */
+  unitId?: string;
 }
 
 function recentProblemKeys(prints: PrintRecord[]): Set<string> {
@@ -190,11 +192,11 @@ function recentProblemKeys(prints: PrintRecord[]): Set<string> {
   return keys;
 }
 
-/** 別の日付の未採点プリントにすでに入っている復習キーを集める */
-function pendingReviewKeysOnOtherDates(prints: PrintRecord[], date: string): Set<string> {
+/** 同じ日付・同じ単元以外の未採点プリントにすでに入っている復習キーを集める */
+function pendingReviewKeysInOtherPrints(prints: PrintRecord[], date: string, unitId: string): Set<string> {
   const keys = new Set<string>();
   for (const print of prints) {
-    if (print.date === date) continue;
+    if (print.date === date && print.unitId === unitId) continue;
     for (const item of print.items) {
       if (item.reviewKey && item.result === null) keys.add(item.reviewKey);
     }
@@ -210,12 +212,13 @@ export function composePrint(
   options?: ComposePrintOptions,
 ): PrintRecord {
   const plan = PRINT_PLAN[variant];
-  const unit = currentUnit(state);
+  const requested = options?.unitId ? getUnit(options.unitId) : undefined;
+  const unit = requested ?? currentUnit(state);
   const used = new Set<string>();
   const avoid = options?.avoidKeys ?? recentProblemKeys(state.textbook.prints);
-  const pendingOtherReviews = pendingReviewKeysOnOtherDates(state.textbook.prints, date);
-  // 日付と版をシードへ混ぜ、同じ乱数文字列でも日付ごとに別の出題になるようにする
-  const baseSeed = `${date}/${variant}/${seed}`;
+  const pendingOtherReviews = pendingReviewKeysInOtherPrints(state.textbook.prints, date, unit.id);
+  // 日付・版・単元をシードへ混ぜ、同じ乱数文字列でも日付や単元ごとに別の出題になるようにする
+  const baseSeed = `${date}/${variant}/${unit.id}/${seed}`;
   const items: PrintItem[] = [];
   const add = (role: Role, problem: TbProblem | null, reviewKey?: string) => {
     if (problem) {
@@ -314,7 +317,7 @@ export function composePrint(
   add('proof', proofProblem());
 
   return {
-    id: `${date}-${variant}-${seed}`,
+    id: `${date}-${variant}-${unit.id}-${seed}`,
     date,
     ...(options?.createdOn ? { createdOn: options.createdOn } : {}),
     variant,

@@ -196,7 +196,7 @@ describe('今日のプリントと翌日先取りの表示', () => {
     );
     const text = html.replace(/<[^>]+>/g, '');
     expect(text).toContain('2026-12-29（火）');
-    expect(text).toContain('次の日の分を先取りする（12/30（水）・平日版）');
+    expect(text).toContain('次の日の分を先取りする（12/30（水）・平日版・比と割合）');
     expect(html).not.toContain('class="pr-advance"');
   });
 
@@ -218,6 +218,67 @@ describe('今日のプリントと翌日先取りの表示', () => {
     expect(text).toContain('2027-01-02（土）');
     expect(text).toContain('作成日 2027-01-01（金）');
     expect(text).toContain('今日分へ戻す');
-    expect(text).toContain('次の日の分を先取りする（1/3（日）・休日版）');
+    expect(text).toContain('次の日の分を先取りする（1/3（日）・休日版・比と割合）');
+  });
+
+  it('プリント画面に全単元の選択プルダウンを出し、教科書の現在の単元を初期選択する', () => {
+    const base = createInitialProgress('light', new Date(2026, 11, 30));
+    const state = { ...base, textbook: { ...base.textbook, currentUnitId: 'quadratic-eq' } };
+    const html = renderToStaticMarkup(
+      <PrintView
+        progress={state}
+        today="2026-12-30"
+        onBack={() => {}}
+        onCreate={() => ''}
+        onSetCurrentUnit={() => {}}
+        onResults={() => {}}
+      />,
+    );
+    expect(html).toContain('aria-label="作成する単元"');
+    expect(html).toContain('value="quadratic-eq" selected=""');
+    expect(html).toContain('4. 2次方程式（現在の単元）');
+    for (const unit of UNITS) {
+      expect(html, unit.id).toContain(`value="${unit.id}"`);
+    }
+    expect(html).toContain('前の単元');
+    expect(html).toContain('次の単元');
+  });
+
+  it('同日・別単元の保存プリントを区別して表示し、選択中単元が紙面と先取りボタンへ反映される', () => {
+    const base = createInitialProgress('light', new Date(2026, 11, 30));
+    const ratioPrint = composePrint(base, 'weekday', '2026-12-30', 's1', {
+      createdOn: '2026-12-30',
+      unitId: 'ratio',
+    });
+    const quadPrint = composePrint(base, 'weekday', '2026-12-30', 's2', {
+      createdOn: '2026-12-30',
+      unitId: 'quadratic-eq',
+    });
+    const state = {
+      ...base,
+      textbook: {
+        ...base.textbook,
+        currentUnitId: 'quadratic-eq',
+        prints: [
+          quadPrint,
+          { ...ratioPrint, printedAt: '2026-12-30T00:00:00.000Z' },
+        ],
+      },
+    };
+    const html = renderToStaticMarkup(
+      <PrintView
+        progress={state}
+        today="2026-12-30"
+        onBack={() => {}}
+        onCreate={() => quadPrint.id}
+        onSetCurrentUnit={() => {}}
+        onResults={() => {}}
+      />,
+    );
+    const text = html.replace(/<[^>]+>/g, '');
+    expect(text).toContain('Math Sprint 今日のプリント｜2次方程式');
+    expect(text).toContain('2026-12-30（水） 平日版｜2次方程式');
+    expect(text).toContain('2026-12-30（水） 平日版｜比と割合（印刷済み）');
+    expect(text).toContain('次の日の分を先取りする（12/31（木）・平日版・2次方程式）');
   });
 });

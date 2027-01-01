@@ -30,7 +30,7 @@ export const TextbookHome: React.FC<Props> = ({ progress, onOpenUnit, onOpenPrin
       <Card className="space-y-2">
         <h2 className="text-[16px] font-bold">今日のプリント</h2>
         <p className="text-[13px] text-[var(--ink-secondary)] leading-relaxed">
-          現在の単元・苦手・復習期限から自動で組まれます。今日分に加えて翌日以降の先取りも作成でき、A4で印刷して○×を入力します。
+          選んだ単元・苦手・復習期限から自動で組まれます。プリント画面で単元や対象日を切り替え、A4で印刷して○×を入力します。
         </p>
         <button type="button" className={`w-full ${primaryButton}`} onClick={onOpenPrint}>
           <Printer className="w-4 h-4" aria-hidden="true" />
